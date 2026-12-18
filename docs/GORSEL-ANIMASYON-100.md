@@ -138,6 +138,7 @@
 
 ## Uygulama ve kanıt kaydı · ilk paket
 
+[100 maddenin tek tek güncel durumuna bak](GORSEL-DURUM-100.md).
 **Bu paket 100/100 değildir.** Aşağıdaki kanıtlar yalnız belirtilen çekirdek işleri kapsar:
 - **01, 02, 40, 91–100 içindeki kıyas işi:** Üç ayrı üretim yolu gerçekten çalıştı: Blender Cycles, Godot 4.8 Compatibility ve tarayıcıda Three.js. Godot’ta 25 kemik ve sekiz klip ile üç taş haritası açıldı; dışa aktarılmış gerçek yerel viewport kareleri var. İskelet taşınabilirliği sonucu var, motor kalite sıralaması veya fiziksel cihaz FPS sonucu yok.
 - **11, 13, 14, 16, 18 ve 19 kapsamından kamara pilotu:** Blender’da model, 10 modül ve 23.602 üçgen; tarayıcıya GLB. Web kabininde pencere dolgusu, sıcak fener, harita, defter, tahta üzerinde hareket ve güverteye dönüş mevcut. Önceki görev ve kayıt akışı sürer; yeni fırtına fiziği, açılır geçit animasyonu ve mekânsal ses geçişi henüz tamamlanmadı.
@@ -150,3 +151,11 @@
 - **53–55 · Oyunculuk:** Mira ve İzci’ye gerçek skinned mesh üzerinde göz kırpma ve birbirlerine yönelen bakış eklendi. Karakterlerin eski ağı, görev mantığı, çekim sırası ve hareket azaltma tercihi korunuyor. Türkçe seslendirme, dudak senkronu ve baştan önce bakışın ayrıca ölçülmesi açık.
 - **13, 16, 18, 48 · Kamara:** Pirinç fener kumandası ve açılır 3B defter masadaki gerçek konumlarından tıklanabiliyor. Klavye/dokunmatik düğmeler aynı yaklaşma yolunu kullanıyor; fener yalnız kendi ışığında değişiyor. Parmak-temas IK’si bu pakette yok.
 - **Yayın sınırı:** Mevcut oyun girişini ve kayıt anahtarını koru. Canlı özel sitede ayrı prova yolu kullanılırsa, kendi kayıt anahtarıyla açılmalı; üretim kayıtlarına yazmamalı. AAA görsel eşlik, 100/100 tamamlama ve fiziksel iPad performansı doğrulanmadı.
+
+## Üçüncü paket · Kamara akustiği ve palto hareketi
+
+- **20 · Akustik:** Kapıdan derine gidildikçe yağmur süzülür, deniz kalır ve kısa ahşap yankısı açılır. Dönüşte filtre dışarıdaki bant genişliğine yumuşakça geri döner. Kaynak orijinal prosedürel Web Audio; kayıtlı vapur veya gerçek iPad dinleme testi değil.
+- **27, 49, 87 · Kumaş:** Mira ve İzci’nin mevcut palto kemikleri rüzgâr, yön değişimi ve duruşta ek hareket alır. Gerçek bağlı ağ tepe noktasında test koşulunda sırasıyla 6,34 cm ve 2,16 cm uç farkı ölçüldü. Hareket azaltma tercihi aktarılır. Bu, tam kumaş çözümü veya üç deformasyon bölgeli yeni rig değil.
+- **38, 48 · Kavrama:** İzci’nin mevcut üst kol ve önkol kemikleri gerçek vana kolunu ve defter kapağını takip ediyor. Doğrudan GLB örneklerinde vana avuç hedefi sayısal tolerans içinde, hareketli defter hedefi en kötü 1,44 cm. Bu ölçüm avuç referans noktası; parmakların tamamı veya mesh temas yüzeyi değil.
+- **25, 27, 74 · Liman suyu:** Çapraz dalga, uzakta sönümlenen küçük dalga, gökyüzünün açıya bağlı yansıması ve gerçek dört fener konumundan gelen kırık ışık eklendi. Sabit WebGL A/B’de iki açı aynı çizim ve üçgen sayılarını korudu. Yeni doku veya geometri yok; GPU kare zamanı ya da fiziksel iPad performansı ölçülmedi.
+- **Araç sınırı:** Bu paket tarayıcıda çalışıyor. Önceki gerçek Blender ve Godot kaynakları korunur. Unreal Editor, Unity Editor ve ZBrush çalışma zamanı bu ortamda doğrulanmadı; bu araçların kullanıldığı iddia edilmez.

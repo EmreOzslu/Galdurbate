@@ -2,8 +2,8 @@ import {cabinPath,cabinWalkable} from './cabin-layout.mjs';
 
 const spot=(world,approach,label)=>Object.freeze({world:Object.freeze(world),approach:Object.freeze(approach),label});
 export const cabinCues=Object.freeze({
- valve:spot([-.95,1.108,-1.489],[-.88,-.68],'Fener vanası'),
- diary:spot([.02,.991,-1.094],[.52,-.68],'Seyir defteri')
+ valve:spot([-.95,1.108,-1.489],[-.78,-.86],'Fener vanası'),
+ diary:spot([.02,.991,-1.094],[.04,-.86],'Seyir defteri')
 });
 const near=(x,z,a,b)=>Math.hypot(x-a,z-b)<.045;
 const via=Object.freeze([Object.freeze([.18,.70]),Object.freeze([-.18,.08]),Object.freeze([.14,-.43])]);

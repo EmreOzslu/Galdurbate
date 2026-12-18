@@ -523,51 +523,76 @@ export function createWorld(THREE, scene) {
     q.castShadow=m!==cobble&&m!==quayFallback&&m!==lit&&m!==windowLit;
     q.receiveShadow=true;world.add(q);
   }
-  // Lit sea surface with depth-colored crests and a stationary specular axis.
+  // Harbor water: overlapping swell/chop, Fresnel, and four reflection anchors.
+  // Geometry and draw count stay unchanged; no buffer, planar camera, or texture.
   const seaG=new THREE.PlaneGeometry(170,150,160,132);
   seaG.rotateX(-Math.PI/2);
+  const shoreLamps=[0,1,4,5].map(i=>new THREE.Vector3(...lightPos[i]));
   const seaMat=new THREE.ShaderMaterial({
-    uniforms:{uTime:wx,uWeather:cloudCover,uFlash:flash},
+    uniforms:{uTime:wx,uWeather:cloudCover,uRain:rainAmount,uFlash:flash,uLamps:{value:shoreLamps},uSeaLevel:{value:-.76}},
     vertexShader:`
-      uniform float uTime; varying vec3 wPos; varying vec3 wNormal; varying float foam;
+      uniform float uTime,uRain; varying vec3 wPos; varying vec3 wNormal; varying float crest;
       void main(){
         vec3 p=position;
-        float a=p.x*.59+p.z*.81+uTime*1.14;
-        float b=-p.x*1.12+p.z*.42-uTime*1.58;
-        float c=p.x*1.47+p.z*1.22+uTime*1.95;
-        float d=p.x*.167-p.z*.37+uTime*.55;
-        p.y+=sin(a)*.12+sin(b)*.056+sin(c)*.025+sin(d)*.11;
-        float dx=cos(a)*.071-cos(b)*.063+cos(c)*.037+cos(d)*.018;
-        float dz=cos(a)*.097+cos(b)*.024+cos(c)*.030-cos(d)*.041;
-        wNormal=normalize(vec3(-dx,1.,-dz));
+        float a=dot(p.xz,vec2(.42,.76))+uTime*1.07;
+        float b=dot(p.xz,vec2(-.84,1.01))+uTime*1.29;
+        float c=dot(p.xz,vec2(.99,1.97))+uTime*1.70;
+        float d=dot(p.xz,vec2(.18,.29))+uTime*.73;
+        vec4 amp=vec4(.113,.060,.030,.073)*( .79+.50*uRain);
+        p.y+=dot(sin(vec4(a,b,c,d)),amp);
+        vec4 slopes=cos(vec4(a,b,c,d))*amp;
+        vec2 grad=vec2(dot(slopes,vec4(.42,-.84,.99,.18)),dot(slopes,vec4(.76,1.01,1.97,.29)));
+        wNormal=normalize(vec3(-grad.x,1.,-grad.y));
         wPos=(modelMatrix*vec4(p,1.)).xyz;
-        foam=smoothstep(.12,.275,p.y);
+        crest=smoothstep(.12,.24,p.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);
       }`,
     fragmentShader:`
-      uniform float uTime; uniform float uWeather; uniform float uFlash; varying vec3 wPos; varying vec3 wNormal; varying float foam;
+      uniform float uTime,uWeather,uRain,uFlash,uSeaLevel; uniform vec3 uLamps[4];
+      varying vec3 wPos,wNormal; varying float crest;
       ${atmosphereGLSL}
       void main(){
-        vec3 n=normalize(wNormal+vec3(sin(wPos.x*11.+wPos.z*5.+uTime*2.)*.033,0.,cos(wPos.z*13.-wPos.x*3.+uTime*1.7)*.031));
-        vec3 v=normalize(cameraPosition-wPos);
-        float fres=pow(1.-max(0.,dot(n,v)),4.);
-        float fade=smoothstep(10.,80.,length(cameraPosition-wPos));
-        vec3 bounce=skyColor(reflect(-v,n),uTime,uWeather,uFlash);
-        vec3 col=mix(vec3(.012,.074,.079),bounce,fres*.83+.09);
-        float spec=pow(max(0.,dot(n,normalize(v+normalize(vec3(-.46,.51,-.63))))),65.);
-        col+=vec3(.52,.44,.37)*spec*.38;
-        float harbor=exp(-abs(wPos.z-2.71)*3.3)*step(-.72,sin(wPos.x*4.1+uTime*.80));
-        float tide=foam*max(0.,sin(wPos.x*6.1+wPos.z*2.1+uTime*.21));
-        float swell=sin(wPos.x*.35 + sin(wPos.z*.31+uTime*.21)*1.6+uTime*.14)*sin(wPos.z*.53-wPos.x*.11);
-        col+=vec3(.013,.029,.022)*swell;
-        col=mix(col,vec3(.47,.56,.53),harbor*.32+tide*.07);
+        vec3 eye=cameraPosition-wPos;
+        float dist=length(eye); vec3 v=eye/max(dist,.001);
+        float detail=1.-smoothstep(17.,54.,dist);
+        vec2 p=wPos.xz;
+        float fineA=cos(dot(p,vec2(3.3,11.6))+uTime*4.);
+        float fineB=sin(dot(p,vec2(-6.9,15.4))+uTime*5.3);
+        vec2 chop=vec2(.019*fineA-.021*fineB,.043*fineA+.035*fineB)*detail*(.72+.65*uRain);
+        vec3 n=normalize(wNormal+vec3(chop.x,0.,chop.y));
+        vec3 reflected=reflect(-v,n);
+        float edge=1.-clamp(dot(n,v),0.,1.);
+        float fres=.027+.973*edge*edge*edge*edge*edge;
+        vec3 bounce=skyColor(reflected,uTime,uWeather,uFlash);
+        float shallow=exp(-max(0.,wPos.z-2.72)*.145);
+        vec3 water=mix(vec3(.014,.058,.068),vec3(.026,.101,.092),shallow*.74);
+        vec3 col=mix(water,bounce,fres);
+        col+=vec3(.024,.040,.039)*crest*detail;
+        float againstLight=max(0.,dot(reflected,normalize(vec3(-.60,.035,.68))));
+        col+=vec3(.15,.118,.083)*pow(againstLight,38.)*(.14+.39*fres)*(1.-uWeather*.7);
+        // Project each fixture's virtual mirror image onto the mean water plane.
+        // A narrow, roughened streak is cheaper than reflecting actual geometry.
+        float planeY=uSeaLevel;
+        float viewHeight=max(.001,cameraPosition.y-planeY);
         float warm=0.;
-        for(int i=0;i<3;i++){
-          float x=float(i)*5.4-4.0;
-          warm+=exp(-abs(wPos.x-x+.23*sin(wPos.z*3.+uTime))*2.1-abs(wPos.z-2.6)*.36);
+        for(int i=0;i<4;i++){
+          vec3 l=uLamps[i];
+          vec2 origin=mix(cameraPosition.xz,l.xz,viewHeight/(viewHeight+max(.05,l.y-planeY)));
+          vec2 offset=p-origin;
+          vec2 axis=l.xz-cameraPosition.xz;
+          axis=axis*inversesqrt(max(.001,dot(axis,axis)));
+          float along=dot(offset,axis),cross=dot(offset,vec2(-axis.y,axis.x));
+          float width=.21+.078*abs(along)+.28*uRain;
+          float stripe=exp(-abs(cross+.26*(n.x-wNormal.x)+.12*fineA*detail)/width-abs(along)*.56);
+          float band=.53+.47*cos(along*5.3+fineB*.62+uTime*2.);
+          warm+=stripe*band/(1.+max(0.,dist-7.)*.028);
         }
-        col+=vec3(.27,.12,.035)*warm*(.52+.24*sin(wPos.z*16.+uTime*3.))*(1.-fres*.4);
-        col=mix(col,vec3(.13,.18,.20),fade*.96);
+        col+=vec3(.34,.133,.038)*warm*(.38+.62*fres);
+        float bank=abs(wPos.z-2.71+.09*sin(wPos.x*1.21+uTime*.89));
+        float edgeWash=exp(-bank*5.2)*smoothstep(-.45,.76,sin(wPos.x*2.31-uTime*.81)+fineB*.26);
+        col=mix(col,vec3(.47,.56,.53),edgeWash*.22+crest*.055*detail);
+        float haze=smoothstep(27.,104.,dist);
+        col=mix(col,vec3(.126,.185,.207),haze*.93);
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -716,6 +741,7 @@ export function createWorld(THREE, scene) {
     floodDoor.position.y=lerp(floodDoor.position.y,gateGoal,1-Math.exp(-Math.min(.05,dt||.016)*2.4));
     const seaGoal=opened?-.56:-.76;
     sea.position.y=lerp(sea.position.y,seaGoal,1-Math.exp(-Math.min(.05,dt||.016)*.85));
+    seaMat.uniforms.uSeaLevel.value=sea.position.y;
     floodedMat.opacity=lerp(floodedMat.opacity,opened?.68:0,1-Math.exp(-Math.min(.05,dt||.016)*1.9));
     marketFlood.visible=floodedMat.opacity>.006;
     rMat.uniforms.t.value=t;

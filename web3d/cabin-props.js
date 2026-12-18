@@ -77,7 +77,11 @@ export function createCabinProps(T,scene){
   wheel.rotation.z=.29+turn*1.51;
   return {book,turn,time:st};
  }
- return {journal,leaf,wheel,update,reset};
+ function grip(kind,out){
+  if(kind==='valve')return knob.localToWorld(out.set(0,0,.013));
+  return leaf.localToWorld(out.set(.091,.009,.021));
+ }
+ return {journal,leaf,wheel,update,reset,grip};
 }
 
 export function bindCabinLampMaterials(materials,T,state){

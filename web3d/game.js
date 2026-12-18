@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {shotAt,setTurn,lensFor} from './director.mjs';
 import {makeSound} from './sound.js';
 import {prepareFace,beforeFaceMixer,applyFace} from './performance.mjs';
+import {prepareCloth,beforeClothMixer,driveCloth} from './cloth.mjs';
 import {createComparison} from './compare.js';
 import {createAtlas} from './atlas.js';
 import {createCabin} from './cabin.js';
@@ -52,7 +53,7 @@ function updateBattle(){
 }
 function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
 function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}if(old&&old!==action)old.fadeOut(.14);action.reset().fadeIn(.14).play();char.current=name;}
-function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null};setClip(c,'Idle');return c;}
+function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null,cloth:role?prepareCloth(m,role):null};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
@@ -60,7 +61,12 @@ function session(){
 function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=lensFor(camera.aspect);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 function nearInteract(){const p=hero.root.position;let d=2.10,id=null;for(const [k,q] of Object.entries(points)){const kD=Math.hypot(q.x-p.x,q.z-p.z);if(kD<d&&!(k==='mira'&&state.outcome)){d=kD;id=k;}}return id;}
 function select(x,z){const p=hero.root.position;if(hover==='mira'||hover==='camp'){const dx=p.x-x,dz=p.z-z,len=Math.hypot(dx,dz);if(len>1.03){x+=dx/len*.9;z+=dz/len*.9;}}remaining=path(p.x,p.z,x,z,state);target=remaining.shift()||null;if(!target){hover=null;say('Oraya yürünmüyor.');}}
-function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;if(cabin?.render(dt,innerWidth,innerHeight))return;if(atlas?.render(innerWidth,innerHeight))return;if(comparison?.render(dt,innerWidth,innerHeight))return;tick+=elapsed;
+function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;if(cabin?.active){
+  sound.room(now/1000,.20+.80*(cabin.depth??1));
+  sound.ambience(now/1000,.92,false,false);
+  if(cabin.render(dt,innerWidth,innerHeight))return;
+ }
+ sound.room(now/1000,0);if(atlas?.render(innerWidth,innerHeight))return;if(comparison?.render(dt,innerWidth,innerHeight))return;tick+=elapsed;
  let moved=0;
  if(active&&!mode&&target){
   const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
@@ -88,15 +94,16 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(dialogue){mira.root.rotation.y=setTurn(mira.root.rotation.y,Math.atan2(vx,vz),dt);
  hero.root.rotation.y=setTurn(hero.root.rotation.y,Math.atan2(-vx,-vz),dt);}
  setClip(mira,shot?.play??'Idle');if(dialogue)setClip(hero,'Listen');
- sound.ambience(tick,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
+ sound.ambience(now/1000,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
  const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?6.6:0)-portraitLight.intensity)*enter;
  faceFill.intensity+=((dialogue?2.0:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();
- for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);beforeClothMixer(c?.cloth);c?.mixer.update(dt);}
  const beat=tick-dialogStart;
  applyFace(mira.face,mira.root,dialogue?hero.face?.head:null,dt,beat,'mira',shot?.framing,reduced);
  applyFace(hero.face,hero.root,dialogue?mira.face?.head:null,dt,beat,'izci',shot?.framing,reduced);
+ for(const c of [mira,hero])driveCloth(c.cloth,tick,dt,{wet:!state.epilogue,reduce:reduced,active});
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.75):0;
  strideWeight+=(strideTarget-strideWeight)*(1-Math.exp(-dt*(strideTarget>strideWeight?16:21)));
  if(mode||strideWeight<.025){feet?.reset();strideWeight=0;if(!target)strideDistance=0;}
@@ -142,8 +149,11 @@ async function boot(){
  addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
  $('routeToggle').onclick=()=>toggleTrail($('routeList').hidden);
  $('rotate').onclick=()=>angle+=Math.PI/3;$('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');$('mute').onclick=()=>{silent=!silent;sound.set(silent);try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{} $('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');};
- comparison=createComparison(renderer);atlas=createAtlas(renderer);cabin=createCabin(renderer,player);$('cabinStart').disabled=false;$('compareStart').disabled=false;$('atlasStart').disabled=false;
+ comparison=createComparison(renderer);atlas=createAtlas(renderer);cabin=createCabin(renderer,player,{step:i=>sound.step(true,i===0?-.09:.09,true)});$('cabinStart').disabled=false;$('compareStart').disabled=false;$('atlasStart').disabled=false;
+ $('cabin').addEventListener('pointerdown',()=>sound.begin(),{passive:true});
+ $('cabin').addEventListener('keydown',()=>sound.begin());
+ $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adım ve mimik provası · kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adım, kumaş ve kamara provası · kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

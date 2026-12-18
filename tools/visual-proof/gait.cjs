@@ -18,9 +18,9 @@ for(const s of Object.values(stats)){assert.ok(s.maxXZ<.03,JSON.stringify(s));as
 assert.deepEqual(errors,[]);
 const saved=await p.evaluate(k=>localStorage.getItem(k),key);
 await choose('Kamarayı incele');await p.getByText('Tahtaya dokun',{exact:false}).waitFor();
-await p.locator('#cabinLamp').evaluate(b=>b.click());await p.evaluate(()=>advance(115));
+await p.locator('#cabinLamp').evaluate(b=>b.click());await p.evaluate(()=>advance(260));
 await p.getByRole('button',{name:'Fener · Kapalı'}).waitFor();
-await p.locator('#cabinNote').evaluate(b=>b.click());await p.evaluate(()=>advance(145));
+await p.locator('#cabinNote').evaluate(b=>b.click());await p.evaluate(()=>advance(260));
 assert(await p.locator('#cabinNoteText').isVisible());
 await p.locator('#cabinExit').evaluate(b=>b.click());assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),saved);
 await choose('Kampa dön');await go('Kamp ateşi');await choose('Yolcuların adlarını koru');
