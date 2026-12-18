@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {atlasShot,atlasState,atlasTime,miraMark} from '../web3d/atlas-shot.mjs';
+test('A/B shares a fixed rain, actor and posed frame',()=>{assert.equal(atlasState.sky,'rain');assert.equal(atlasState.flooded,false);assert(Number.isFinite(atlasTime));assert.equal(miraMark[1],0);for(const a of ['harbor','coat','paving'])assert.equal(atlasShot(a,1.65).pose,.43);});
+test('view presets cannot be mutated by old/new variants',()=>{const k=atlasShot('harbor',1.65);k.position[0]=999;assert.notEqual(atlasShot('harbor',1.65).position[0],999);assert(atlasShot('paving',.5).fov>atlasShot('paving',1.4).fov);});

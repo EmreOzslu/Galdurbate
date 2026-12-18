@@ -10,3 +10,12 @@ test('two distinctly rebuilt skinned characters retain all gameplay clips',()=>{
  }
  for(const n of ['Listen','Blink','Concern'])assert(m.animations.some(c=>c.name===n),n);
 });
+
+
+test('atlas tailoring changes geometry but keeps facial and move skeleton',()=>{
+ const previous=mesh('mira-human'),tailored=mesh('mira-atlas');
+ assert.notDeepEqual(tailored.accessors,previous.accessors);
+ assert.equal(tailored.skins[0].joints.length,25);
+ assert.deepEqual(tailored.animations.map(x=>x.name).sort(),previous.animations.map(x=>x.name).sort());
+ assert(tailored.nodes.some(n=>Number.isInteger(n.skin)&&Number.isInteger(n.mesh)));
+});

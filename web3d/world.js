@@ -68,6 +68,43 @@ export function createWorld(THREE, scene) {
   const plaster=surface(0x82786b,'plaster',.97);
   const edge=surface(0x616b6e,'stone',.58);
   const cobble=surface(0x879297,'stone',.6,.03);
+  const quayFallback=cobble.clone(),fallbackPavers=[];
+  const quayMaterial=new THREE.MeshStandardMaterial({
+    color:0xe4e3d3,roughness:.95,metalness:.018,normalScale:new THREE.Vector2(1.15,1.15)
+  });
+  const coverGLSL=`
+    float eave(vec2 p,vec2 center,vec2 halfExt){
+      vec2 d=abs(p-center)-halfExt;return 1.-smoothstep(-.10,.28,max(d.x,d.y));
+    }
+    float shelter(vec2 p){
+      float a=eave(p,vec2(-10.8,-7.3),vec2(1.28,.82));
+      a=max(a,eave(p,vec2(-7.7,-8.9),vec2(1.28,.82)));
+      return max(a,eave(p,vec2(-4.4,-9.25),vec2(1.28,.82)));
+    }`;
+  quayMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.uRainWet=rainAmount;
+    shader.vertexShader='varying vec3 vQuayWP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vQuayWP=(modelMatrix*vec4(transformed,1.)).xyz;
+      #include <project_vertex>`);
+    shader.fragmentShader=('varying vec3 vQuayWP; uniform float uRainWet;\n'+atmosphereGLSL+coverGLSL+'\n')+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        vec2 ws=vQuayWP.xz;
+        float cover=shelter(ws);
+        float coarse=fb(ws*.57);
+        float washed=fb(ws*1.31+vec2(1.7,-1.3));
+        float catchment=.09*exp(-abs(ws.y-2.15)*.46) +
+          .30*exp(-dot((ws-vec2(-4.55,1.28))*vec2(.75,1.95),(ws-vec2(-4.55,1.28))*vec2(.75,1.95))) +
+          .24*exp(-dot((ws-vec2(2.6,1.6))*vec2(.91,1.62),(ws-vec2(2.6,1.6))*vec2(.91,1.62)));
+        float film=smoothstep(.31,.70,coarse+washed*.18+catchment)*(1.-cover*.94)*uRainWet;
+        float weathering=smoothstep(.38,.8,coarse);
+        diffuseColor.rgb*=mix(vec3(.90,.96,1.04),vec3(1.08,1.01,.79),weathering*.63);
+        diffuseColor.rgb*=mix(1.,.52,film);
+        diffuseColor.rgb+=vec3(.004,.009,.011)*film;
+        roughnessFactor=clamp(roughnessFactor*(.86+washed*.22)-film*.47+cover*.08,.23,.98);
+      `);
+  };
+  quayMaterial.customProgramCacheKey=()=> 'veyr-quay-atlas-wetting-1';
   const slate=surface(0x4d5e63,'stone',.64);
   // Local rain sheen responds to an actual world-space wetness field, not duplicate UV noise.
   cobble.onBeforeCompile=shader=>{
@@ -124,7 +161,7 @@ export function createWorld(THREE, scene) {
   b(edge,0,-1.15,-12,35,2.24,30);
   for(let z=-26.5,iz=0;z<2.7;z+=.62,iz++)for(let x=-16.4;x<16.6;x+=.86){
     const k=x+(iz%2)*.43;
-    b(cobble,k,-.054,z,.83-(rand()*.056),.105,.585-(rand()*.045),
+    b(quayFallback,k,-.054,z,.83-(rand()*.056),.105,.585-(rand()*.045),
       (rand()-.5)*.032,(rand()-.5)*.044,(rand()-.5)*.025,tint(.52,.99));
     if(rand()>.9)prim(sphere,edge,k+(rand()-.5)*.7,.007,z+(rand()-.5)*.5,.06,.025,.047);
   }
@@ -138,6 +175,35 @@ export function createWorld(THREE, scene) {
       b(wetwood,x,-.8,2.91,.12,1.42,.2,.04,0,0);
     }
   }
+  // Physical world scale: Poly Haven's tile is 1.5 m across. A 768² atlas gives
+  // genuine chipped grout normals instead of the per-paver noise of the emergency fallback.
+  const quayPlane=new THREE.PlaneGeometry(34.84,29.53);
+  quayPlane.rotateX(-Math.PI/2);
+  const quay=mesh(quayPlane,quayMaterial,0,-.001,-12.13);
+  quay.name='Veyr quay • CC0 1.5 m paving, three PBR atlas channels';
+  quay.visible=false;quay.castShadow=false;
+  let settleAtlas;
+  const ready=new Promise(resolve=>{settleAtlas=resolve;});
+  let atlasTimer;
+  const completeAtlas=ok=>{clearTimeout(atlasTimer);settleAtlas(ok);};
+  const finishQuay=()=>{
+    if(!quayMaterial.map||!quayMaterial.normalMap||!quayMaterial.roughnessMap)return;
+    quay.visible=true;quayMaterial.needsUpdate=true;for(const q of fallbackPavers)q.visible=false;completeAtlas(true);
+  };
+  if(typeof document==='object'){
+    atlasTimer=setTimeout(()=>completeAtlas(false),8500);
+    const texLoader=new THREE.TextureLoader();
+    const items=[
+      ['map',new URL('./assets/atlas/quay-diffuse.webp',import.meta.url).href,true],
+      ['normalMap',new URL('./assets/atlas/quay-normal.webp',import.meta.url).href,false],
+      ['roughnessMap',new URL('./assets/atlas/quay-rough.webp',import.meta.url).href,false]
+    ];
+    for(const [key,url,keepColor] of items)texLoader.load(url,tex=>{
+      if(keepColor)tex.colorSpace=THREE.SRGBColorSpace;
+      tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(34.84/1.5,29.53/1.5);
+      tex.offset.set(.13,.37);tex.anisotropy=6;quayMaterial[key]=tex;finishQuay();
+    },undefined,()=>{completeAtlas(false);});
+  }else completeAtlas(false);
   // Two oversized storm ladders and a functional wooden finger pontoon.
   for(const x of [-10.6,1.36]){
     for(let d of [-.34,.34])b(iron,x+d,-.64,3.01,.056,1.81,.075);
@@ -453,7 +519,8 @@ export function createWorld(THREE, scene) {
       q.setMatrixAt(i,A[i].m);if(A[i].c)q.setColorAt(i,A[i].c);
     }
     q.instanceMatrix.needsUpdate=true;if(q.instanceColor)q.instanceColor.needsUpdate=true;
-    q.castShadow=m!==cobble&&m!==lit&&m!==windowLit;
+    if(m===quayFallback){fallbackPavers.push(q);q.visible=!quay.visible;}
+    q.castShadow=m!==cobble&&m!==quayFallback&&m!==lit&&m!==windowLit;
     q.receiveShadow=true;world.add(q);
   }
   // Lit sea surface with depth-colored crests and a stationary specular axis.
@@ -513,6 +580,46 @@ export function createWorld(THREE, scene) {
   floodedGeo.setIndex([0,5,1,1,5,2,2,5,4,2,4,3]);floodedGeo.computeVertexNormals();
   const floodedMat=new THREE.MeshStandardMaterial({color:0x44696a,metalness:.21,roughness:.21,transparent:true,opacity:0,depthWrite:false});
   const marketFlood=mesh(floodedGeo,floodedMat);marketFlood.castShadow=false;marketFlood.renderOrder=2;marketFlood.visible=false;
+  // Contact occlusion in one draw, not baked into the scene's color. These spots
+  // only shade at direct ground contact and do not invent long artificial shadows.
+  const contactMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 uvLocal;void main(){uvLocal=uv;vec4 q=vec4(position,1.);
+      #ifdef USE_INSTANCING
+      q=instanceMatrix*q;
+      #endif
+      gl_Position=projectionMatrix*modelViewMatrix*q;}`,
+    fragmentShader:`varying vec2 uvLocal;void main(){float r=length(uvLocal*2.-1.);
+      float a=(1.-smoothstep(.18,.96,r))*(1.-smoothstep(.06,.99,r))*.58;
+      gl_FragColor=vec4(.025,.021,.018,a);}`
+  });
+  const contactGeo=new THREE.PlaneGeometry(1,1);contactGeo.rotateX(-Math.PI/2);
+  const footprint=[
+    [-4.9,1.95,.99,.88], [1.1,1.94,.99,.88], [10.8,1.4,.99,.90],[-8.1,-5.5,1.01,.91],
+    [-4.5,-4.4,.98,.76],[-5.18,-4.58,.87,.74],[6,-1.8,.99,.82],[6.67,-1.92,.89,.75],
+    [-13.7,1.4,1.01,.83],[11.94,-.24,.90,.76],[-7.4,-1,1.1,.91],[-6.55,-.9,1.1,.91],
+    [.8,1.5,1.1,.93],[9.1,-2,1.11,.91],[9.9,-2.6,1.05,.91],[-12,1.9,1.19,.97],
+    [-11.1,1.75,1.1,.92],[5.02,-3,1.14,.96],[-2,-8.78,.86,.69],
+    [-10.8,-7.3,3.50,1.80],[-7.7,-8.9,3.50,1.80],[-4.4,-9.25,3.50,1.80]
+  ];
+  const contactQ=new THREE.InstancedMesh(contactGeo,contactMat,footprint.length+4);
+  contactQ.frustumCulled=false;contactQ.renderOrder=2;
+  for(let j=0;j<footprint.length;j++){
+    const [x,z,w,l]=footprint[j];
+    tmp.position.set(x,.012,z);tmp.rotation.set(0,0,0);tmp.scale.set(w,1,l);tmp.updateMatrix();
+    contactQ.setMatrixAt(j,tmp.matrix);
+  }
+  contactQ.count=footprint.length;contactQ.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  world.add(contactQ);
+  function setContacts(points=[]){
+    const n=Math.min(4,points.length);
+    for(let k=0;k<n;k++){
+      const a=points[k],x=a.x??a[0],y=a.y??a[1],z=a.z??a[2];
+      if(!Number.isFinite(x+y+z))continue;
+      tmp.position.set(x,y+.021,z);tmp.rotation.set(0,0,0);tmp.scale.set(.66,1,.52);tmp.updateMatrix();
+      contactQ.setMatrixAt(footprint.length+k,tmp.matrix);
+    }
+    contactQ.count=footprint.length+n;contactQ.instanceMatrix.needsUpdate=true;
+  }
   // Broken water-film pockets. Sky reflection is directional, lantern reflections use fixtures
   // reflected beneath each pool plane (not an SSR/planar scene capture).
   const puddleMat=new THREE.ShaderMaterial({
@@ -525,41 +632,46 @@ export function createWorld(THREE, scene) {
     fragmentShader:`uniform float uTime,uCloud,uRain,uFlash;uniform vec3 lamps[${lightPos.length}];
       varying vec2 uvFoot;varying vec3 wp;
       ${atmosphereGLSL}
+      ${coverGLSL}
       void main(){
+        float exposed=1.-shelter(wp.xz)*.95;
         float r=length(uvFoot);
-        float margin=r+sin(uvFoot.x*28.+uvFoot.y*21.)*.095+fb(uvFoot*8.)*.17;
-        float alpha=1.-smoothstep(.71,.95,margin);
+        float fine=fb(wp.xz*12.6+vec2(6.7,.4));
+        float margin=r+.22*(fb(uvFoot*8.)-.28)+.15*sin(uvFoot.x*15.+uvFoot.y*11.);
+        float alpha=(1.-smoothstep(.66,.91,margin))*smoothstep(.21,.48,fine)*exposed;
+        alpha*=smoothstep(.10,.52,uRain);
+        if(alpha<.025)discard;
         float spot=0.;vec2 cell=floor(wp.xz/.30),f=fract(wp.xz/.30);
         for(int j=0;j<3;j++){
           vec2 center=vec2(.22+float(j)*.27, h2(cell+float(j)*3.71));
           float age=fract(uTime*.63+h2(cell+float(j)*2.78));
           float ring=abs(length(f-center)-age*.43);
-          spot+=(1.-smoothstep(.012,.051,ring))*pow(1.-age,2.)*uRain;
+          spot+=(1.-smoothstep(.009,.029,ring))*pow(1.-age,1.4)*uRain*exposed;
         }
         vec3 n=normalize(vec3(.040*sin(wp.z*15.+wp.x*5.-uTime*3.5)+spot*.04,
                              1.,.053*sin(wp.z*12.-wp.x*13.+uTime*2.1)-spot*.045));
         vec3 viewDir=normalize(cameraPosition-wp);
         float fres=pow(1.-max(.0,dot(n,viewDir)),3.1);
-        vec3 col=mix(vec3(.028,.046,.048),skyColor(reflect(-viewDir,n),uTime,uCloud,uFlash),.44+fres*.49);
+        vec3 col=mix(vec3(.017,.031,.035),skyColor(reflect(-viewDir,n),uTime,uCloud,uFlash),.24+fres*.49);
         for(int i=0;i<${lightPos.length};i++){
           vec3 lamp=lamps[i];
           float h=max(.15,lamp.y-wp.y);
           vec3 lightDir=normalize(lamp-wp);
           float nearLamp=exp(-.21*dot(lamp.xz-wp.xz,lamp.xz-wp.xz));
-          float shaped=pow(max(0.,dot(reflect(-viewDir,n),lightDir)),mix(45.,19.,uRain))*nearLamp;
+          float shaped=pow(max(0.,dot(reflect(-viewDir,n),lightDir)),mix(68.,39.,uRain))*nearLamp;
           col+=vec3(.93,.32,.073)*shaped*(.50+.15*sin(float(i)+uTime*4.3))*(.73+spot*.4)/sqrt(h);
         }
-        col+=vec3(.05,.09,.096)*spot;
-        gl_FragColor=vec4(col,alpha*(.48+.30*fres));
+        col+=vec3(.078,.117,.12)*spot;
+        gl_FragColor=vec4(col,alpha*(.47+.42*fres));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  for(const [x,z,a,d] of [[-.95,-1.52,1.3,.36],[.5,1.83,1.13,.49],[-4.24,1.35,1.39,.50],[-3.94,-3.54,1.89,.61],[8.12,.43,1.08,.45],[9.93,1.07,1.58,.51],[-8.2,-4.13,1.88,.72],[-8.02,-6.23,1.54,.57],[3.18,-5.04,1.42,.43],[.25,-9.10,.85,.32]]){
+  for(const [x,z,a,d] of [[-.95,-1.52,1.3,.36],[.5,1.83,1.13,.49],[-4.24,1.35,1.39,.50],[-3.94,-3.54,1.89,.61],[8.12,.43,1.08,.45],[9.93,1.07,1.58,.51],[-8.2,-4.13,1.88,.72],[-8.02,-6.23,1.54,.57],[3.18,-5.04,1.42,.43],[.25,-9.10,.85,.32],[1.21,1.35,1.51,.59],[-4.70,.65,1.45,.60],[-5.26,1.87,1.28,.48],[4.23,1.78,2.2,.47]]){
     const h=new THREE.CircleGeometry(1,25);h.rotateX(-Math.PI/2);
     const P=h.attributes.position;
     for(let j=1;j<P.count;j++){const v=1+Math.cos(j*2.3)*.14;P.setX(j,P.getX(j)*v);P.setZ(j,P.getZ(j)*v);}
-    const q=mesh(h,puddleMat,x,.019,z);q.scale.set(a,1,d);q.rotation.y=(rand()-.5)*.46;q.castShadow=false;q.receiveShadow=false;q.renderOrder=3;
+    const q=mesh(h,puddleMat,x,.023,z);q.scale.set(a,1,d);q.rotation.y=(rand()-.5)*.46;q.castShadow=false;q.receiveShadow=false;q.renderOrder=3;
   }
   // Broad moonlight / dusk and three prioritized practicals, plus fixture art.
   const hemi=new THREE.HemisphereLight(0xbacbd2,0x3f3831,1.34);
@@ -577,13 +689,23 @@ export function createWorld(THREE, scene) {
   // Shader-driven segmented rain: one draw and no per-drop CPU update.
   const rainN=1050,R=new Float32Array(rainN*2*3);
   for(let i=0;i<rainN;i++){
-    const X=rand()*36-18,Y=rand()*12,Z=rand()*31-14;
-    R.set([X,Y,Z,X+.061,Y+.37,Z+.074],i*6);
+    const X=rand()*36-18,Y=rand()*12,Z=rand()*31-14,L=.56+rand()*.67;
+    R.set([X,Y,Z,X+.052*L,Y+.37*L,Z+.062*L],i*6);
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(R,3));
   const rMat=new THREE.ShaderMaterial({uniforms:{t:{value:0},opacity:{value:.24}},transparent:true,depthWrite:false,
-    vertexShader:`uniform float t;varying float A;void main(){vec3 p=position;p.y=mod(p.y-t*5.8,12.);p.x=mod(p.x+t*.80+18.,36.)-18.;p.z=mod(p.z+t*.62+14.,31.)-14.;A=smoothstep(0.,1.,p.y)*(1.-smoothstep(10.5,11.8,p.y));gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform float opacity;varying float A;void main(){gl_FragColor=vec4(.63,.74,.80,A*opacity);}`});
+    vertexShader:`uniform float t;varying float A;varying vec3 rp;${coverGLSL}
+       void main(){vec3 p=position;float wind=sin(t*.53)*.36;
+       p.y=mod(p.y-t*6.6,12.);p.x=mod(p.x+t*.80+wind+18.,36.)-18.;p.z=mod(p.z+t*.65+14.,31.)-14.;
+       A=(1.-shelter(p.xz)*(1.-smoothstep(2.12,2.52,p.y)))*smoothstep(0.,.22,p.y)*(1.-smoothstep(8.5,11.,p.y));
+       rp=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform float opacity;varying float A;varying vec3 rp;
+       void main(){
+       vec3 rainLit=vec3(.61,.72,.78);
+       float lamp=exp(-dot(rp-vec3(1.1,2.37,1.94),rp-vec3(1.1,2.37,1.94))*.64)+
+         exp(-dot(rp-vec3(-4.9,2.36,1.95),rp-vec3(-4.9,2.36,1.95))*.58);
+       gl_FragColor=vec4(mix(rainLit,vec3(1.,.72,.44),min(1.,lamp)),A*opacity*(.71+lamp*.60));
+       }`});
   const rain=new THREE.LineSegments(geo,rMat);rain.frustumCulled=false;world.add(rain);
   function update(t,dt,state={}){
     time=t;wx.value=t;
@@ -618,7 +740,7 @@ export function createWorld(THREE, scene) {
     rain.visible=rainAmount.value>.06&&!state.interior&&!state.reducedMotion;
     practicals.forEach((p,i)=>{p.intensity=([20,17,12,18,7,10,5][i]||9)*(.9+.065*Math.sin(t*2.63+i)+.027*Math.sin(t*7.54+i*.47));});
   }
-  return {root:world,sea,rain,marketFlood,lamps:practicals,floodDoor,update,
+  return {root:world,sea,rain,marketFlood,quay,ready,setContacts,lamps:practicals,floodDoor,update,
     landmarks:{spawn:[0,0,0],mira:[-3,0,-1],market:[-8,0,-7],gate:[10.15,0,.56],pier:[3,.08,7],gangway:[5,.35,10.27],ferry:[7.3,.55,10.35]},
     groundY(x,z){
       if(z<2.85)return 0;
