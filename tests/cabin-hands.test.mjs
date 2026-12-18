@@ -17,7 +17,13 @@ test('hand reach has anticipation, contact hold and a stable release window',()=
 
 test('the shipped Scout reaches both moving grips with no bone stretch or residual overrides',async()=>{
  const b=readFileSync(new URL('../web3d/assets/izci-human.glb',import.meta.url));
- const g=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+ // In Node this test is about rig geometry, not image decoding. The browser
+ // acceptance checks the exported textures on the rendered, unmodified GLB.
+ const priorSelf=globalThis.self,priorImage=globalThis.createImageBitmap;
+ let g;
+ try{globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1});
+ g=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');}
+ finally{globalThis.self=priorSelf;globalThis.createImageBitmap=priorImage;}
  const scene=new T.Scene(),actor=g.scene;scene.add(actor);const props=createCabinProps(T,scene),mixer=new T.AnimationMixer(actor);
  mixer.clipAction(g.animations.find(a=>a.name==='Idle')).play();
  const rig=cabinHands(actor),pt=new T.Vector3(),restLength={};

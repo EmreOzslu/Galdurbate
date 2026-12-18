@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {cabinLook} from './cabin-look.js';
+import {wharfMaps} from './wharf-materials.js';
 import {entry,cabinPath} from './cabin-layout.mjs';
 import {cabinCues,cueRoute,closestCue,follow} from './cabin-cues.mjs';
 import {bindCabinLampMaterials,createCabinProps} from './cabin-props.js';
@@ -15,10 +16,10 @@ export function createCabin(renderer,character,{step:onStep}={}){
  const track=new T.Vector3(),aim=new T.Vector3(),closeCam=new T.Vector3(1.31,1.98,-.42),closeAim=new T.Vector3(-.24,1.02,-1.14),valveCam=new T.Vector3(-1.53,1.86,-.38),valveAim=new T.Vector3(-.92,1.17,-1.28),valveUniform={value:1},gripPoint=new T.Vector3();
  let lantern;
  function light(scene){
-  const ambient=new T.HemisphereLight(0xa8c3d2,0x77634e,.73);scene.add(ambient);
+  const ambient=new T.HemisphereLight(0xa9bfcc,0x514233,.66);scene.add(ambient);
   lantern=new T.PointLight(0xffb468,17,9,2);lantern.position.set(-1.49,1.85,-1.37);scene.add(lantern);
-  const spill=new T.DirectionalLight(0xabcce8,1.80);spill.position.set(3.6,5.3,2.9);spill.castShadow=true;spill.shadow.mapSize.set(1024,1024);spill.shadow.camera.left=-3;spill.shadow.camera.right=3;spill.shadow.camera.top=3;spill.shadow.camera.bottom=-3;spill.shadow.bias=-.00037;spill.shadow.normalBias=.014;scene.add(spill);
-  const cold=new T.PointLight(0x87b9d7,11.4,7,2);cold.position.set(1.59,1.55,.02);scene.add(cold);
+  const spill=new T.DirectionalLight(0xb2cad6,1.24);spill.position.set(3.6,5.3,2.9);spill.castShadow=true;spill.shadow.mapSize.set(1024,1024);spill.shadow.camera.left=-3;spill.shadow.camera.right=3;spill.shadow.camera.top=3;spill.shadow.camera.bottom=-3;spill.shadow.bias=-.00037;spill.shadow.normalBias=.014;scene.add(spill);
+  const cold=new T.PointLight(0x91b5d2,9.4,7,2);cold.position.set(1.59,1.55,.02);scene.add(cold);
   for(const [x,y,z,w] of [[.55,1.78,-1.76,6.8],[1.47,1.85,-.99,4.6]]){const key=new T.PointLight(0xffa25e,w,5,2);key.position.set(x,y,z);scene.add(key);}
  }
  function setMoving(on){
@@ -27,9 +28,9 @@ export function createCabin(renderer,character,{step:onStep}={}){
  }
  async function load(){
    if(stage)return stage;if(waiting)return waiting;
-   waiting=new GLTFLoader().loadAsync(new URL('./assets/ferry-cabin.glb',import.meta.url).href).then(g=>{
+   waiting=Promise.all([new GLTFLoader().loadAsync(new URL('./assets/ferry-cabin.glb',import.meta.url).href),wharfMaps(T)]).then(([g,maps])=>{
     const s=new T.Scene();s.background=new T.Color(0x122027);s.fog=new T.FogExp2(0x1a2a32,.055);s.add(g.scene);
-    bindCabinLampMaterials(cabinLook(g.scene,T).lamps,T,valveUniform);props=createCabinProps(T,s);
+    bindCabinLampMaterials(cabinLook(g.scene,T,maps).lamps,T,valveUniform);props=createCabinProps(T,s);
     g.scene.traverse(x=>{if(x.isMesh){x.castShadow=true;x.receiveShadow=true;}});
     friend=clone(character.scene);mixer=new T.AnimationMixer(friend);hands=cabinHands(friend);friend.traverse(x=>{if(x.isMesh){x.castShadow=true;x.receiveShadow=true;}});
     for(const a of character.animations)actions[a.name]=mixer.clipAction(a);

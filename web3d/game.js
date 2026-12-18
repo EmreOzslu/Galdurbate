@@ -95,8 +95,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  hero.root.rotation.y=setTurn(hero.root.rotation.y,Math.atan2(-vx,-vz),dt);}
  setClip(mira,shot?.play??'Idle');if(dialogue)setClip(hero,'Listen');
  sound.ambience(now/1000,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
- const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?6.6:0)-portraitLight.intensity)*enter;
- faceFill.intensity+=((dialogue?2.0:0)-faceFill.intensity)*enter;
+ const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?4.75:0)-portraitLight.intensity)*enter;
+ faceFill.intensity+=((dialogue?1.38:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();
  for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);beforeClothMixer(c?.cloth);c?.mixer.update(dt);}
@@ -136,7 +136,7 @@ async function boot(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
- portraitLight=new T.PointLight(0xffcda8,0,5,2);faceFill=new T.PointLight(0x8ac9d7,0,4,2);scene.add(portraitLight,faceFill);
+ portraitLight=new T.PointLight(0xffdfbd,0,5,2);faceFill=new T.PointLight(0x9cbdc9,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
  const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-atlas.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
  hero=character(player,null,'izci');mira=character(model,null,'mira');guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
@@ -154,6 +154,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adım, kumaş ve kamara provası · kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Fener Vardiyası · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

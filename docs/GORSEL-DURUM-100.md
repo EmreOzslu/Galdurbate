@@ -1,7 +1,7 @@
 # Kayıp Gelgit · 100 maddelik uygulama durumu
 
 “Doğrulandı” yalnız dar kabul koşulu yeterince kanıtlanmış maddeler. “Kısmi” var olan uygulamayı veya ayrı pilotu, “Açık” bu maddeye özel doğrulanmış teslim bulunmadığını, “Ortam gerekli” gerekli cihaz/uygulamanın çalıştırılamadığını belirtir. Mevcut sahnenin % kalitesi veya GTA 6 düzeyi hakkında ölçüm değildir.
-**Bu sayımdaki etiketler:** Kısmi: 63, Doğrulandı: 4, Açık: 29, Ortam gerekli: 4.
+**Bu sayımdaki etiketler:** Kısmi: 64, Doğrulandı: 4, Açık: 28, Ortam gerekli: 4.
 
 ZBrush çıktısı üretilmedi; yüksek poligon heykel, yeniden topoloji ve doku pişirme ayrı açık iş. Blender ve Godot kanıtları proje metninde bağlıdır.
 
@@ -15,7 +15,7 @@ ZBrush çıktısı üretilmedi; yüksek poligon heykel, yeniden topoloji ve doku
 | 05 | Kendi şehir siluetini kur | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |
 | 06 | Haritada çıkış yönünü önce ışıkla anlat | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |
 | 07 | Koyu alanlara doku okuma eşiği koy | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |
-| 08 | Eşyaların yeri işlevi açıklasın | Kısmi | Kamarada harita, pirinç kumanda ve seyir defteri işlev yerinde; tüm rıhtım bileşenleri tek tek denetlenmedi. |
+| 08 | Eşyaların yeri işlevi açıklasın | Kısmi | Kamarada harita ve pirinç kumanda; rıhtımda özgün vardiya durağı, mühürlü defter ve yamalı tente. |
 | 09 | Canlanmayı tek nedene bağla | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |
 | 10 | Büyüklük yerine yoğunluk seç | Kısmi | Yeni bölge yerine mevcut güzergâh ve kamara derinleştirildi; oyuncu keşif ölçümü yok. |
 | 11 | Güverte ile kamara planını eşle | Kısmi | Blender kamara modülleri ve ölçekli planı mevcut; dış/iç pencere örtüşme ölçümü açık. |
@@ -39,8 +39,8 @@ ZBrush çıktısı üretilmedi; yüksek poligon heykel, yeniden topoloji ve doku
 | 29 | Sise renk stratejisi ver | Kısmi | Rıhtım ve kamara sis profilleri farklı; mesafe katmanları kapsamlı ölçülmedi. |
 | 30 | Gölgeyi karakter tabanında düzelt | Kısmi | Sahne teması için dinamik gölge mevcut; telefon kontrastı test edilmedi. |
 | 31 | Mira’yı tanınır siluette kilitle | Kısmi | Mira yüzü, saç ve ceket yapısı İzci’den ayrı; kör tanınırlık testi yok. |
-| 32 | İzci’yi ayrı giydir | Kısmi | İzci’ye ayrı model ve giysi katmanları; beden silueti tarayıcıda görünür. |
-| 33 | Omuzda kumaşı kontrollü büz | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |
+| 32 | İzci’yi ayrı giydir | Kısmi | İzci’ye dikili omuz, yeşil yaka ve mumlu kumaş; aynı oyun lensinde değişim gösteriliyor. |
+| 33 | Omuzda kumaşı kontrollü büz | Kısmi | İzci’nin omuz ve kolu Blender’da dikili yeni kabuğa taşındı. Oyun kıyası var; üç aşamalı kaldırma testi açık. |
 | 34 | İşçi botuna bireysel parçalar ver | Kısmi | Bot, taban ve şaft ayrı parçalı; parça dayanıklılık puanı ölçülmedi. |
 | 35 | Tokayı fiziksel biçime bağla | Kısmi | Giysi tokaları modellenmiş; yakın çekimde fiziksel bağ sınaması açık. |
 | 36 | Islak uçlar ve kuru iç katman | Açık | Bu hedefin kabul kapısı henüz doğrulanmadı. |

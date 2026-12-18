@@ -1,5 +1,6 @@
+import {installWharfWood} from './wharf-materials.js';
 // Material-only cabin lookdev: no added meshes or texture requests.
-export function cabinLook(root,T){
+export function cabinLook(root,T,maps){
  const wood=new Set(),lamps=new Set();
  root.traverse(o=>{
    if(!o.isMesh)return;
@@ -8,6 +9,8 @@ export function cabinLook(root,T){
      if(/Vapor lamp diffuser/i.test(m.name)){lamps.add(m);m.emissive.setHex(0xffa769);m.emissiveIntensity=Math.max(.60,m.emissiveIntensity);continue;}
      if(wood.has(m)||!/(?:wood|oak|timber|teak)/i.test(m.name))continue;
      wood.add(m);
+     const tint=/teak/.test(m.name.toLowerCase())?0xe3c194:/dark|charred/.test(m.name.toLowerCase())?0xbca898:0xf0d3ad;
+     if(installWharfWood(T,maps,m,{interior:true,tint}))continue;
      m.onBeforeCompile=sh=>{
        sh.vertexShader='varying vec3 vCabinPos; varying vec3 vCabinAxis;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCabinPos=(modelMatrix*vec4(position,1.)).xyz; vCabinAxis=abs(normalize(mat3(modelMatrix)*normal));');
        sh.fragmentShader='varying vec3 vCabinPos; varying vec3 vCabinAxis;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>

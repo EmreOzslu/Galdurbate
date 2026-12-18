@@ -1,3 +1,5 @@
+import {addWatchDesk} from './watch-desk.js';
+import {wharfMaps,installWharfWood} from './wharf-materials.js';
 /** Kayıp Gelgit — original procedural harbor staging. +X east, +Z seaward; units in metres. */
 export function createWorld(THREE, scene) {
   let seed=882781, time=0;
@@ -32,7 +34,7 @@ export function createWorld(THREE, scene) {
   scene.background=new THREE.Color(0x5d737b);
   scene.fog=new THREE.FogExp2(0x6d8288,.0155);
   const world=new THREE.Group();
-  world.name="Veyr · Lower harbor";scene.add(world);
+  world.name="Veyr · Lower harbor";scene.add(world);addWatchDesk(THREE,world);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(105,28,16),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
     uniforms:{uTime:wx,uCloud:cloudCover,uFlash:flash},
@@ -128,6 +130,9 @@ export function createWorld(THREE, scene) {
   const wood=surface(0x68604b,'wood',.74);
   const wetwood=surface(0x414942,'wood',.54);
   const deck=surface(0x8d7353,'wood',.69);
+  const wharfReady=wharfMaps(THREE).then(maps=>{
+    installWharfWood(THREE,maps,deck,{wet:rainAmount,tint:0xf2d7b1});
+  });
   const dark=material(0x151e20,.85);
   const copper=material(0x95845f,.42,.55);
   const painted=material(0x294548,.77);
@@ -766,7 +771,7 @@ export function createWorld(THREE, scene) {
     rain.visible=rainAmount.value>.06&&!state.interior&&!state.reducedMotion;
     practicals.forEach((p,i)=>{p.intensity=([20,17,12,18,7,10,5][i]||9)*(.9+.065*Math.sin(t*2.63+i)+.027*Math.sin(t*7.54+i*.47));});
   }
-  return {root:world,sea,rain,marketFlood,quay,ready,setContacts,lamps:practicals,floodDoor,update,
+  return {root:world,sea,rain,marketFlood,quay,ready:Promise.all([ready,wharfReady]),setContacts,lamps:practicals,floodDoor,update,
     landmarks:{spawn:[0,0,0],mira:[-3,0,-1],market:[-8,0,-7],gate:[10.15,0,.56],pier:[3,.08,7],gangway:[5,.35,10.27],ferry:[7.3,.55,10.35]},
     groundY(x,z){
       if(z<2.85)return 0;

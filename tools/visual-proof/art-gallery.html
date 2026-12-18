@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fener Vardiyası · Önce / Sonra</title>
+<style>
+:root{color-scheme:dark;--gold:#f0c893;--ink:#eae6dc;--muted:#c2c8c4;font-family:system-ui,sans-serif;background:#101719;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:clamp(18px,4vw,56px) clamp(14px,3vw,34px)}
+header small{letter-spacing:.22em;font-weight:650;color:var(--gold)}h1{margin:6px 0 2px;font:clamp(2rem,5vw,4.25rem)/1.02 Georgia,serif}
+p{line-height:1.55;color:var(--muted);margin:.5em 0 1.1em}a{color:var(--gold)}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+button{border:1px solid #576563;background:#192325;color:var(--ink);font:inherit;min-height:44px;padding:8px 13px;border-radius:5px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#332d26}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.compare{border:1px solid #63716e;position:relative;overflow:hidden;border-radius:8px;aspect-ratio:1180/720;background:#182124;--split:50%}
+.compare img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}.compare .old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.line{position:absolute;top:0;bottom:0;width:2px;left:var(--split);transform:translateX(-50%);background:var(--gold);pointer-events:none}
+.tag{position:absolute;top:9px;padding:4px 9px;border-radius:3px;background:#111b1ef2;pointer-events:none;font-size:.85rem}
+.oldtag{left:8px}.newtag{right:8px}.adjust{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin:10px 0}
+input{width:100%;min-height:44px;accent-color:var(--gold)}footer{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px}
+@media(max-width:480px){.adjust{grid-template-columns:1fr;gap:0}.adjust label{font-size:.86rem}}
+</style></head><body>
+<main><header><small>VEYR &nbsp; / &nbsp; SANAT PROVASI</small><h1>Fener Vardiyası</h1><p>Aynı oyun kamerası. Aynı rota ve hava. Kaydırarak eski ve yeni kareyi karşılaştır.</p></header>
+<nav class="tabs" aria-label="Karşılaştırma sahnesi">
+<button type="button" data-id="izci" aria-pressed="true">İzci’nin yağmurluğu</button>
+<button type="button" data-id="kamara" aria-pressed="false">Kamara malzemesi</button>
+<button type="button" data-id="mira" aria-pressed="false">Rıhtım ve vardiya durağı</button>
+</nav>
+<div class="compare" id="images"><img id="new" alt="Yeni İzci yağmurluğu" src="sonra-izci.webp"><img class="old" id="old" alt="Önceki İzci omuzları" src="once-izci.webp"><div class="line"></div><span class="tag oldtag">Önce</span><span class="tag newtag">Sonra</span></div>
+<div class="adjust"><label for="split">Önce / sonra ayrımı</label><input type="range" min="0" max="100" value="50" id="split" aria-label="Soldaki önce görüntüsünün yüzdesi"></div>
+<p id="caption" aria-live="polite">Yuvarlak parçaların yerini tek parça omuz, yakalı yağmurluk ve dikişler aldı.</p>
+<footer><a href="../">Yeni provayı oyna</a><a href="../?kamara=1">Doğrudan kamaraya geç</a></footer>
+</main><script>
+const data={
+ izci:['İzci’nin yağmurluğu','Yuvarlak parçaların yerini tek parça omuz, yakalı yağmurluk ve dikişler aldı.'],
+ kamara:['Kamara','Her yönde uzayan çizgiler yerine gerçek ahşap damarı, çivi izleri ve ayrı yüzey pürüzü.'],
+ mira:['Veyr rıhtımı','Mira’nın bekçi durağına yamalı tente, vardiya tabelası ve defter yerleştirildi.']
+};
+const split=document.querySelector('#split'), images=document.querySelector('#images');
+split.oninput=()=>images.style.setProperty('--split',split.value+'%');
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ const id=b.dataset.id,[label,caption]=data[id];
+ document.querySelectorAll('.tabs button').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));
+ for(const [which,root,alt] of [['old','once','Önce: '],['new','sonra','Sonra: ']]){
+  const x=document.getElementById(which);x.src=root+'-'+id+'.webp';x.alt=alt+label;
+ }
+ document.querySelector('#caption').textContent=caption;
+});
+</script></body></html>

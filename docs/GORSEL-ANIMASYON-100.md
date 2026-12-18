@@ -159,3 +159,7 @@
 - **38, 48 · Kavrama:** İzci’nin mevcut üst kol ve önkol kemikleri gerçek vana kolunu ve defter kapağını takip ediyor. Doğrudan GLB örneklerinde vana avuç hedefi sayısal tolerans içinde, hareketli defter hedefi en kötü 1,44 cm. Bu ölçüm avuç referans noktası; parmakların tamamı veya mesh temas yüzeyi değil.
 - **25, 27, 74 · Liman suyu:** Çapraz dalga, uzakta sönümlenen küçük dalga, gökyüzünün açıya bağlı yansıması ve gerçek dört fener konumundan gelen kırık ışık eklendi. Sabit WebGL A/B’de iki açı aynı çizim ve üçgen sayılarını korudu. Yeni doku veya geometri yok; GPU kare zamanı ya da fiziksel iPad performansı ölçülmedi.
 - **Araç sınırı:** Bu paket tarayıcıda çalışıyor. Önceki gerçek Blender ve Godot kaynakları korunur. Unreal Editor, Unity Editor ve ZBrush çalışma zamanı bu ortamda doğrulanmadı; bu araçların kullanıldığı iddia edilmez.
+
+## Dördüncü paket · Sanat: Fener Vardiyası
+
+[İzci’nin yeni silueti, CC0 ahşap ve Mira’nın vardiya durağı](FENER-VARDIYASI.md) ayrı prova derlemesine alınmıştır. Oynanış kamerasında önce/sonra ve kaynak rig testleri var. 50/100 kullanıcı hedefi doğrulanmış not değildir.
