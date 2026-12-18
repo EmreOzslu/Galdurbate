@@ -8,8 +8,12 @@ import {prepareCloth,beforeClothMixer,driveCloth} from './cloth.mjs';
 import {createComparison} from './compare.js';
 import {createAtlas} from './atlas.js';
 import {createCabin} from './cabin.js';
-import {advanceSpeed,STEP,smooth} from './gait.mjs';
+import {STEP,smooth} from './gait.mjs';
 import {playerFeet} from './player-feet.js';
+import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
+import {prepareWeight,beforeWeight,applyWeight} from './human-weight.js';
+import {harborIdle} from './harbor-sway.mjs';
+const pace=startMotion();
 import Rapier from '@dimforge/rapier3d-compat';
 import {createWorld} from './world.js';
 import {actors,points,walkable,battlePoint,path} from './map.js';
@@ -18,7 +22,8 @@ const $=s=>document.getElementById(s), live=['hud','controls','trail'];
 const touch=matchMedia('(pointer:coarse)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPreview=/^\/prova(?:\/|$)/.test(location.pathname);
-const key=isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const motionPreview=/^\/prova\/hareket(?:\/|$)/.test(location.pathname);
+const key=motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
@@ -53,7 +58,7 @@ function updateBattle(){
 }
 function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
 function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}if(old&&old!==action)old.fadeOut(.14);action.reset().fadeIn(.14).play();char.current=name;}
-function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null,cloth:role?prepareCloth(m,role):null};setClip(c,'Idle');return c;}
+function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(role==='izci'&&!reduced?harborIdle(a):a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null,cloth:role?prepareCloth(m,role):null,human:role?prepareWeight(m,role):null};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
@@ -70,21 +75,23 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  let moved=0;
  if(active&&!mode&&target){
   const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
-  moveSpeed=advanceSpeed(moveSpeed,d+(remaining.length?1.2:0),dt);
-  const travel=Math.min(d,Math.max(.08,moveSpeed)*dt);
+  const upcoming=remaining[0], bearing=Math.atan2(dx,dz);
+  const next=upcoming?Math.atan2(upcoming.x-target.x,upcoming.z-target.z):undefined;
+  moveSpeed=motionStep(pace,d+(upcoming?1.0:0),dt,{limit:turnLimit(d,bearing,next)});
+  const travel=Math.min(d,Math.max(.105,moveSpeed)*dt*projectionFactor(bearing,hero.root.rotation.y));
   const x=d<.00001?target.x:p.x+dx/d*travel,z=d<.00001?target.z:p.z+dz/d*travel;
   if(walkable(x,z,state)){
    p.x=x;p.z=z;groundNormal=stage.groundY(x,z)??0;p.y+=(groundNormal-p.y)*(1-Math.exp(-dt*22));
    moved=travel;strideDistance+=travel;
-   if(d>.015){course=Math.atan2(dx,dz);hero.root.rotation.y+=Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))*Math.min(1,dt*13);}
+   if(d>.015){course=Math.atan2(dx,dz);hero.root.rotation.y=aimBody(pace,hero.root.rotation.y,course,dt,moveSpeed);}
    if(d-travel<=.009){
     p.x=target.x;p.z=target.z;target=remaining.shift()||null;
-    if(!target){moveSpeed=0;setClip(hero,'Idle');if(hover){const id=hover;hover=null;act(id);}}
+    if(!target){moveSpeed=0;pace.v=0;setClip(hero,'Idle');if(hover){const id=hover;hover=null;act(id);}}
    }
    if(target){setClip(hero,'Walk');const duration=hero.clips.Walk?.getClip().duration??1;
     hero.clips.Walk?.setEffectiveTimeScale(Math.max(.12,moved/Math.max(.001,dt)*duration/(2*STEP)));}
-  }else{target=null;remaining=[];hover=null;moveSpeed=0;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}
- }else moveSpeed=0;
+  }else{target=null;remaining=[];hover=null;moveSpeed=0;pace.v=0;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}
+ }else{moveSpeed=0;pace.v=0;pace.a*=Math.exp(-dt*15);pace.yawRate*=Math.exp(-dt*18);}
  if(active&&!mode&&!target&&moved===0){const p=hero.root.position;p.y+=((stage.groundY(p.x,p.z)??p.y)-p.y)*(1-Math.exp(-dt*20));}
  if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
  const dialogue=mode==='mira'||mode==='camp', shot=dialogue?shotAt(tick-dialogStart,camera.aspect<.8,reduced):null;
@@ -99,8 +106,11 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  faceFill.intensity+=((dialogue?1.38:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();
- for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);beforeClothMixer(c?.cloth);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
  const beat=tick-dialogStart;
+ applyWeight(mira.human,tick,dt,{listening:dialogue,reduce:reduced,enabled:mode!=='battle'});
+ applyWeight(hero.human,tick,dt,{walk:moveSpeed,distance:strideDistance,accel:pace.a,rate:pace.yawRate,course,heading:hero.root.rotation.y,listening:dialogue,reduce:reduced,enabled:mode!=='battle'&&(hero.current!=='Idle'||dialogue)});
+
  applyFace(mira.face,mira.root,dialogue?hero.face?.head:null,dt,beat,'mira',shot?.framing,reduced);
  applyFace(hero.face,hero.root,dialogue?mira.face?.head:null,dt,beat,'izci',shot?.framing,reduced);
  for(const c of [mira,hero])driveCloth(c.cloth,tick,dt,{wet:!state.epilogue,reduce:reduced,active});
@@ -154,6 +164,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Fener Vardiyası · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adımın Ağırlığı · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});
