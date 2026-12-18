@@ -1,0 +1,6 @@
+# Mira anatomical model sources
+- MakeHuman Community base OBJ (body group facial region only): https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj ; the source project credits Data Collection AB, CC0 per https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.mhclo .
+- MakeHuman adult target: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/caucasian-female-young.target (CC0 per included asset header).
+- MakeHuman system-assets diffuse: "young_caucasian_female", by makehuman_system, CC0 per https://www.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html . Original file is skins/young_caucasian_female/young_lightskinned_female_diffuse.png in https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip (ZIP content CRC matched); resized to 1536 px, with original UVs retained.
+- Asset license summary: https://creativecommons.org/publicdomain/zero/1.0/
+- Custom work for Galdurbate: character costume and swept hairstyle, facial/neck and body rig weights, eyes, authored clips and source generator. No MakeHuman engine code was incorporated.

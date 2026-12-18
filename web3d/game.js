@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {shotAt,setTurn,lensFor} from './director.mjs';
 import {makeSound} from './sound.js';
+import {createComparison} from './compare.js';
 import Rapier from '@dimforge/rapier3d-compat';
 import {createWorld} from './world.js';
 import {actors,points,walkable,battlePoint,path} from './map.js';
@@ -14,7 +15,7 @@ const key='veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,walkMeters=0,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,walkMeters=0,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
@@ -52,7 +53,7 @@ function session(){
 function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=lensFor(camera.aspect);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 function nearInteract(){const p=hero.root.position;let d=2.10,id=null;for(const [k,q] of Object.entries(points)){const kD=Math.hypot(q.x-p.x,q.z-p.z);if(kD<d&&!(k==='mira'&&state.outcome)){d=kD;id=k;}}return id;}
 function select(x,z){const p=hero.root.position;if(hover==='mira'||hover==='camp'){const dx=p.x-x,dz=p.z-z,len=Math.hypot(dx,dz);if(len>1.03){x+=dx/len*.9;z+=dz/len*.9;}}remaining=path(p.x,p.z,x,z,state);target=remaining.shift()||null;if(!target){hover=null;say('Oraya yürünmüyor.');}}
-function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;tick+=elapsed;
+function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;if(comparison?.render(dt,innerWidth,innerHeight))return;tick+=elapsed;
  if(active&&!mode&&target){const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);if(d<.10){p.x=target.x;p.z=target.z;p.y=stage.groundY(p.x,p.z)??0;target=remaining.shift()||null;if(!target){setClip(hero,'Idle');if(hover){act(hover);hover=null;}}}else{const speed=Math.min(d,dt*2.45),x=p.x+dx/d*speed,z=p.z+dz/d*speed;if(walkable(x,z,state)){p.x=x;p.z=z;groundNormal=stage.groundY(x,z)??0;p.y+=(groundNormal-p.y)*(1-Math.exp(-dt*22));walkMeters+=speed;if(walkMeters>.68){walkMeters-=.68;sound.step(z>2.85,walkMeters<.02?-.095:.095);}const yaw=Math.atan2(dx,dz);(hero.root.rotation.y+=Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y))*Math.min(1,dt*13));setClip(hero,'Walk');if(hero.clips.Walk)hero.clips.Walk.setEffectiveTimeScale(1.38);}else{target=null;hover=null;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}}}
  if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
  const dialogue=mode==='mira'||mode==='camp', shot=dialogue?shotAt(tick-dialogStart,camera.aspect<.8,reduced):null;
@@ -94,7 +95,7 @@ async function boot(){
  stage=createWorld(T,scene);resize();
  portraitLight=new T.PointLight(0xffcda8,0,5,2);faceFill=new T.PointLight(0x8ac9d7,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
- const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/player.glb',import.meta.url).href),Rapier.init()]);
+ const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-human.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init()]);
  hero=character(player,null);mira=character(model,null);guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
  engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
  const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}
@@ -103,6 +104,7 @@ async function boot(){
  addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
  $('routeToggle').onclick=()=>toggleTrail($('routeList').hidden);
  $('rotate').onclick=()=>angle+=Math.PI/3;$('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');$('mute').onclick=()=>{silent=!silent;sound.set(silent);try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{} $('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');};
+ comparison=createComparison(renderer);$('compareStart').disabled=false;if(new URLSearchParams(location.search).get('karakter')==='1')comparison.open($('compareStart'));
  $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent='3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

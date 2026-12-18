@@ -1,7 +1,7 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c20"><title>Kayıp Gelgit | Veyr İskelesi</title><link rel="stylesheet" href="./web3d/game.css"></head>
 <body><main id="viewport" aria-label="Kayıp Gelgit 3B sahnesi"></main>
-<div id="splash" class="veil"><section><div class="kicker">G A L D U R B A T E &nbsp; / &nbsp; 0 2</div><h1>Kayıp<br>Gelgit<span>.</span></h1><p>Veyr’in çanı sustu. Kayıp vapur bu gece döndü ama taşıdığı isimler kendisine ait değil.</p><button id="start" disabled>İskeleye in <b aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 12 4M6 4h6v6"/></svg></b></button><small class="scene-edition">Fener Altında</small><div id="load" role="status">Veyr yükleniyor...</div></section></div>
+<div id="splash" class="veil"><section><div class="kicker">G A L D U R B A T E &nbsp; / &nbsp; 0 3</div><h1>Kayıp<br>Gelgit<span>.</span></h1><p>Veyr’in çanı sustu. Kayıp vapur bu gece döndü ama taşıdığı isimler kendisine ait değil.</p><button id="start" disabled>İskeleye in <b aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 12 4M6 4h6v6"/></svg></b></button><small class="scene-edition">İnsan Yüzü</small><button type="button" id="compareStart" disabled>Karakterleri karşılaştır</button><div id="load" role="status">Veyr yükleniyor...</div></section></div>
 <header id="hud" hidden><div class="brand">Kayıp Gelgit <span> / Veyr</span></div><div id="objective"></div><button id="mute" aria-label="Sesi aç veya kapat">Ses · Açık</button></header>
 <aside id="trail" hidden><button id="routeToggle" aria-controls="routeList" aria-expanded="false">Yer işaretleri</button><nav id="routeList" hidden aria-label="İskelede gidilecek yerler"></nav></aside>
 <aside id="journal" hidden aria-live="polite"></aside>
@@ -9,4 +9,8 @@
 <div id="filmBars" hidden aria-hidden="true"><i></i><i></i></div>
 <section id="panel" hidden aria-labelledby="speaker"><div id="speaker" class="kicker"></div><h2 id="dialog-title"></h2><p id="dialog"></p><div id="choices"></div></section>
 <div id="status" role="status"></div>
+<aside id="compare" hidden aria-label="Karakter karşılaştırması">
+<div class="compare-top"><div><small>KAYIP GELGİT / KARAKTER ATÖLYESİ</small><div><button data-compare-person="mira" aria-pressed="true">Mira</button><button data-compare-person="izci" aria-pressed="false">İzci</button></div></div><button id="compareExit" type="button">Kapat</button></div>
+<div class="compare-labels"><span>Önce · Fener Altında</span><span>Sonra · İnsan Yüzü</span></div>
+<div class="compare-bottom"><div id="compareStatus" role="status"></div><div><button data-compare-view="face" aria-pressed="true">Yüz</button><button data-compare-view="profile" aria-pressed="false">Profil</button><button data-compare-view="full" aria-pressed="false">Yürüyüş</button></div></div></aside>
 <script type="module" src="./web3d/game.js"></script></body></html>
