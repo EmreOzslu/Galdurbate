@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+require('../story.js');const S=globalThis.KGStory;
+const seq=(s,...ids)=>{for(const id of ids)assert.ok(S.act(s,id),id+': '+s.quest+' '+s.loc);return s;};
+const init=(prof='setci')=>seq(S.fresh('Emre',prof,45),'rope','mira');
+const direct=seq(init(),'toMarket','ledger','seal','erel','toShip','accord','protect','epilogue');
+assert.equal(direct.result,'accord');
+const ghost=seq(init('katip'),'toShip','tunnel','disclose','epilogue');assert.equal(ghost.result,'tunnel');
+const flooded=seq(init(),'toShip','toGate','gate','protect','epilogue');assert.equal(flooded.result,'gate');
+const fought=seq(init(),'toShip','toGate','fight');S.combatDone(fought,'win','battle');seq(fought,'protect','epilogue');assert.equal(fought.result,'combat');
+assert.equal(new Set([direct,ghost,flooded,fought].map(s=>S.locationText(s).p)).size,4);
+const back=seq(init(),'toShip','toGate','fight');S.combatDone(back,'retract');seq(back,'toMarket','toShip','tunnel','retain');assert.equal(back.result,'retain');
+const lost=seq(init(),'toShip','toGate','fight');S.combatDone(lost,'loss');assert.equal(lost.loc,'gate');assert.equal(lost.flags.retreat,'loss');seq(lost,'toMarket','toShip','tunnel','protect');
+const n=seq(S.fresh('Kâtib','katip',1),'watch','listen','toShip'); const snapshot=JSON.parse(JSON.stringify(n));assert.deepEqual(S.odds(n),S.odds(snapshot));seq(n,'roll');seq(snapshot,'roll');assert.deepEqual(n,snapshot);
+assert.equal(Object.values(S.odds(n)).reduce((a,b)=>a+b),36);
+const no=init();assert.equal(S.act(no,'protect'),false);
+console.log('Stories: four genuinely different tours, determininistic 2D6 continuation, battle loss/retreat, separate finals.');

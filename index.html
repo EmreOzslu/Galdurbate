@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101d21">
+<meta name="description" content="Kayıp Gelgit, kararlarının kıyıyı değiştirdiği bir CRPG. İlk bölüm: Kayıp Vapur.">
+<title>Kayıp Gelgit · Kayıp Vapur</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+ <a class="seal" href="#" id="home" aria-label="Kayıp Gelgit ana menü"><span class="sigil" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M10 18h12M12 14a4 4 0 0 1 8 0v4h-8zM9 22c2 2 5-2 7 0s5-2 7 0M16 6v3"/></svg></span><span>Kayıp Gelgit<small>KAYIP VAPUR</small></span></a>
+ <nav class="toolbar" aria-label="Oyun araçları"><button id="journal" type="button" hidden>Defter</button><button id="save" type="button" hidden>Kaydet</button><button id="settings" type="button">Ayarlar</button></nav>
+</header>
+<main id="scene" class="scene" data-art="quay">
+ <div class="grain" aria-hidden="true"></div>
+ <div id="game" class="game"></div>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="dialog"><div id="dialogBody"></div><button id="closeDialog" class="flat" type="button">Kapat</button></dialog>
+<noscript>Bu oyun tarayıcıda JavaScript açıkken oynanır.</noscript>
+<script defer src="./combat.js"></script><script defer src="./story.js"></script><script defer src="./app.js"></script>
+</body>
+</html>
