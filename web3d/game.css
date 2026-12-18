@@ -20,3 +20,8 @@
 .atlas-dock{align-self:center;width:min(720px,calc(100% - 18px));margin-bottom:max(9px,env(safe-area-inset-bottom));border:1px solid var(--line);background:#0c1a1eed;padding:.5rem .6rem .6rem;text-align:center;border-radius:4px}
 #atlasStatus{min-height:1.3rem;color:#edcf9e;font-size:.76rem;margin-bottom:.4rem}.atlas-buttons{display:flex;gap:.4rem .75rem;justify-content:center;flex-wrap:wrap}.atlas-buttons [role=group]{display:flex;gap:4px}
 @media(max-height:480px){.atlas-top{padding-top:7px;padding-bottom:18px}.atlas-dock{padding:.25rem}.atlas-buttons button{min-height:44px}.veil #atlasStart,.veil #compareStart{display:inline-block;margin-right:4px}}
+#cabinStart{display:block;margin-top:.45rem;min-height:44px;padding:.35rem .72rem;background:#715435e6;border-color:#d6b17f;color:#fff2d9;font-size:.86rem}
+#cabin{position:absolute;inset:0;z-index:11;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#cabin button{pointer-events:auto;min-height:44px;background:#17272be5;color:#f3e1bf}#cabin .atlas-top{width:100%;margin:0}
+#cabinStatus{font-size:.8rem;color:#efcf9c;margin-bottom:.45rem}#cabinNoteText{margin:.52rem 0 .12rem;font-size:.84rem;color:#e7d9bf}
+@media(max-height:480px){.veil #cabinStart{display:inline-block}}

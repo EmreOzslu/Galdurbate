@@ -1,12 +1,13 @@
 # Galdurbate · Kayıp Gelgit
 
-**[Fener Provası sürümünü oyna](https://kayip-gelgit.emreco.chatgpt.site/)** · **[Fener, palto ve ıslak taş A/B](https://kayip-gelgit.emreco.chatgpt.site/?atlas=1)**  
+**[Kamaranın Sırrı sürümünü oyna](https://kayip-gelgit.emreco.chatgpt.site/)** · **[Kamara provasına gir](https://kayip-gelgit.emreco.chatgpt.site/?kamara=1)** · **[Fener sahnesi A/B](https://kayip-gelgit.emreco.chatgpt.site/?atlas=1)**  
 Bağlantılar hesap sahibine açık; ChatGPT oturumu gerekebilir.
 
-350 maddelik Görsel Üretim Atlası’nın ilk oynanabilir adımı. Kıyıda Mira ile konuşabilir veya başlıktan **Fener sahnesini kıyasla** seçeneğini açabilirsin. Önce/sonra modunda aynı kamera, poz ve hava anı kullanılır; görev ve kayıt değişmez.
+Güvertede **Kamarayı incele** seçeneği, vapurun içindeki harita masası, sürgü ve pencereleri açar. Feneri söndür, seyir defterini incele, güverteye dön. Tek başına prova kayıt yazmaz. Oyun içinden kamara açıp kapatmak da görev ve kayıt hattını değiştirmez.
 
-- [Atlas pilotu: uygulama, kabul ve sonraki iş](docs/ATLAS-PILOT-01.md)
-- [50 önceki karakter tekniği](docs/50-KARAKTER-TEKNIGI.md) · [Önceki İnsan Yüzü sürümü](https://github.com/EmreOzslu/Galdurbate/tree/462157af255e1cbd89e82238e3a1dfdc57341947)
+- [100 maddelik görsel ve animasyon üretim promptu](docs/GORSEL-ANIMASYON-100.md)
+- [Blender, Godot ve tarayıcı kanıtları](docs/ARAC-KIYASI.md)
+- [Kamara için düzenlenebilir Blender dosyası](art-source/Veyr-Ferry-Cabin-Source.zip) · [Önceki atlas paketi](docs/ATLAS-PILOT-01.md)
 
 ## Yerelde
 ```sh
@@ -16,4 +17,4 @@ npm run dev
 # Dağıtım: npm run build → dist/
 ```
 
-İstemci Three.js/WebGL 2. Mevcut karakterler, görev rotaları ve kayıt anahtarı korunur. Yeni fener provası önce/sonra dünyalarını yalnız açıldığında hazırlar.
+Oyun Three.js/WebGL 2 ile çalışır. Blender sahne kaynakları ve Godot karşılaştırması oyunun Unreal/Unity’ye taşındığı anlamına gelmez.
