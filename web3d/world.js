@@ -9,10 +9,40 @@ export function createWorld(THREE, scene) {
   const tRing=new THREE.TorusGeometry(.5,.11,6,14);
   const tmp=new THREE.Object3D();
   const lightPos=[];
-  scene.background=new THREE.Color(0x667c86);
-  scene.fog=new THREE.FogExp2(0x697d83,.024);
+  const wx={value:0}, cloudCover={value:.61}, rainAmount={value:.56}, flash={value:0};
+  const atmosphereGLSL=`
+    float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n2(vec2 p){vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
+    float fb(vec2 p){float a=n2(p)*.58;mat2 m=mat2(1.52,1.18,-1.18,1.52);p=m*p;a+=n2(p)*.26;p=m*p;a+=n2(p)*.106;p=m*p;return a+n2(p)*.043;}
+    vec3 skyColor(vec3 dir,float t,float cover,float strike){
+      float y=max(dir.y,.0);
+      vec3 mist=vec3(.126,.185,.207), zen=vec3(.045,.087,.128);
+      vec3 col=mix(mist,zen,pow(y,.56));
+      vec2 p=9.*dir.xz/(.61+y)+vec2(-t*.023,-t*.012);
+      float thick=fb(p+fb(p*.54)*2.);
+      float cloud=smoothstep(.48-cover*.31,.77-cover*.29,thick)*smoothstep(-.025,.28,dir.y);
+      float rim=smoothstep(.26,.74,thick-fb(p+.39)+.49);
+      vec3 shade=mix(vec3(.032,.054,.071),vec3(.19,.222,.226),rim);
+      col=mix(col,shade,cloud*(.70+cover*.24));
+      float sun=max(0.,dot(normalize(vec3(-.60,.025,.68)),dir));
+      col+=vec3(.23,.095,.047)*pow(sun,11.)*exp(-abs(dir.y-.023)*9.)*(1.-cloud*.83);
+      col+=vec3(.24,.30,.39)*strike*(.35+cloud*.65);
+      return col;
+    }`;
+  scene.background=new THREE.Color(0x5d737b);
+  scene.fog=new THREE.FogExp2(0x6d8288,.0155);
   const world=new THREE.Group();
   world.name="Veyr · Lower harbor";scene.add(world);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(105,28,16),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,fog:false,
+    uniforms:{uTime:wx,uCloud:cloudCover,uFlash:flash},
+    vertexShader:`varying vec3 dir;void main(){dir=normalize(position);vec4 p=viewMatrix*vec4(cameraPosition+position,1.);gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`uniform float uTime,uCloud,uFlash;varying vec3 dir;${atmosphereGLSL}
+       void main(){gl_FragColor=vec4(skyColor(normalize(dir),uTime,uCloud,uFlash),1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+       }`}));
+  dome.renderOrder=-99;dome.frustumCulled=false;world.add(dome);
   const batches=new Map();
   function material(c,r=.8,m=0){return new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});}
   function texture(hex,kind) {
@@ -39,6 +69,25 @@ export function createWorld(THREE, scene) {
   const edge=surface(0x616b6e,'stone',.58);
   const cobble=surface(0x879297,'stone',.6,.03);
   const slate=surface(0x4d5e63,'stone',.64);
+  // Local rain sheen responds to an actual world-space wetness field, not duplicate UV noise.
+  cobble.onBeforeCompile=shader=>{
+    shader.uniforms.uRainWet=rainAmount;shader.uniforms.uRainTime=wx;
+    shader.vertexShader='varying vec3 vVeyrWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 posVeyr=vec4(transformed,1.0);
+      #ifdef USE_INSTANCING
+      posVeyr=instanceMatrix*posVeyr;
+      #endif
+      vVeyrWorld=(modelMatrix*posVeyr).xyz;
+      #include <project_vertex>`);
+    shader.fragmentShader='varying vec3 vVeyrWorld; uniform float uRainWet,uRainTime;\n'+atmosphereGLSL+'\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float porous=fb(vVeyrWorld.xz*5.2);
+      float pooling=smoothstep(.32,.71,fb(vVeyrWorld.xz*.82));
+      roughnessFactor=clamp(roughnessFactor+.27*(porous-.5)-.26*pooling*uRainWet,.21,.92);
+      diffuseColor.rgb*=mix(.97, .54+.19*porous,pooling*uRainWet);
+      `);
+  };
+  cobble.customProgramCacheKey=()=> 'veyr-wetstone-v2';
   const wood=surface(0x68604b,'wood',.74);
   const wetwood=surface(0x414942,'wood',.54);
   const deck=surface(0x8d7353,'wood',.69);
@@ -47,7 +96,9 @@ export function createWorld(THREE, scene) {
   const painted=material(0x294548,.77);
   const rope=surface(0x8d7960,'wood',.98);
   const iron=material(0x4d5250,.4,.42);
-  const clothA=material(0x655c4a,1),clothB=material(0x3c5655,1),clothC=material(0x735946,1);
+  const verdigris=surface(0x52695f,'plaster',.84),cream=surface(0x938774,'plaster',.93);
+  const tarOxide=surface(0x704c43,'plaster',.85),damask=surface(0x70433c,'wood',.96);
+  const clothA=material(0x695a44,1),clothB=material(0x37534e,1),clothC=material(0x765044,1);
   for(const m of [clothA,clothB,clothC])m.side=THREE.DoubleSide;
   const lit=new THREE.MeshStandardMaterial({color:0xfcbb78,emissive:0xff8228,emissiveIntensity:1.8,roughness:.6});
   const windowLit=new THREE.MeshStandardMaterial({color:0xd59852,emissive:0xdb6a29,emissiveIntensity:.55,roughness:.67});
@@ -126,16 +177,16 @@ export function createWorld(THREE, scene) {
   lamp(-4.9,1.95);lamp(1.1,1.94);lamp(10.8,1.4);lamp(-8.1,-5.5,2.75);
   lamp(4.09,10.9,.83,.42,false);
   // Market tenements. Tall roofs only on the far side of the playable court.
-  function roof(x,y,z,w,h,d){
+  function roof(x,y,z,w,h,d, roofMat=slate){
     const geo=new THREE.BufferGeometry();
     const P=[-w/2,0,-d/2,w/2,0,-d/2,0,h,-d/2,-w/2,0,d/2,w/2,0,d/2,0,h,d/2];
     geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,.5,0,1,1,1,.5,.5],2));
     geo.setIndex([0,5,2,0,3,5,2,4,1,2,5,4,0,2,1,3,4,5,0,4,3,0,1,4]);geo.computeVertexNormals();
-    mesh(geo,slate,x,y,z);
+    mesh(geo,roofMat,x,y,z);
     for(let j=0;j<8;j++) {
       const l=j/8, dx=w/2*(1-l), Y=y+h*l+.025;
-      for(const side of [-1,1])b(slate,x+dx*side,Y,z,.08,.07,d+.09,0,0,side*.2,tint(.64,1.04));
+      for(const side of [-1,1])b(roofMat,x+dx*side,Y,z,.08,.07,d+.09,0,0,side*.2,tint(.64,1.04));
     }
     beam(wood,[x-w/2,y,z+d/2+.028],[x,y+h,z+d/2+.028],.135);
     beam(wood,[x+w/2,y,z+d/2+.028],[x,y+h,z+d/2+.028],.135);
@@ -143,7 +194,9 @@ export function createWorld(THREE, scene) {
   }
   function building(x,z,w,d,h,num) {
     const front=z+d/2+.035;
-    b(num%2?lime:plaster,x,h/2,z,w,h,d);
+    const wall=[plaster,verdigris,lime,cream,plaster,tarOxide,lime][num%7];
+    const trim=[wood,wetwood,deck,wetwood,wood,wetwood,deck][num%7];
+    b(wall,x,h/2,z,w,h,d);
     b(edge,x,.25,z,w+.12,.52,d+.13);
     b(wood,x,h*.47,front,w+.07,.17,.15);
     b(wood,x,h-.05,front,w+.06,.17,.16);
@@ -151,12 +204,35 @@ export function createWorld(THREE, scene) {
       b(wood,x+a*(w/2-.09),h/2,front,.17,h,.17);
       beam(wood,[x+a*(w/2-.12),h*.48,front],[x+a*.31,h-.18,front],.102,.13);
     }
-    b(wetwood,x,.86,front+.08,.94,1.72,.16);
+    b(trim,x,.86,front+.08,.94,1.72,.16);
+    b(edge,x,.02,front+.35,1.10,.11,.69);
+    for(let j=0;j<7;j++){
+      const off=(j%2===0?-1:1)*(w*.41-rand()*.29);
+      b([edge,slate,wood][j%3],x+off,.21+j*.238,front+.064,.11+rand()*.31,.07+rand()*.13,.033,0,0,(rand()-.5)*.1,tint(.64,.91));
+    }
+    if(num===2||num===5){
+      for(const q of [-1,1]){
+        b(edge,x+q*.65,.98,front+.11,.19,1.83,.22);
+        for(let j=0;j<5;j++){
+          const a=Math.PI*(j+.5)/5;
+          b(edge,x+Math.cos(a)*.63,1.84+Math.sin(a)*.54,front+.124,.23,.24,.23,0,0,a-Math.PI/2,tint(.73,1.05));
+        }
+      }
+    }
+    if(num===4){
+      b(painted,x,1.62,front+.28,2.33,.30,.15);
+      b(copper,x,1.62,front+.367,2.16,.036,.025);
+      for(const xoff of [-.83,.83])c(copper,x+xoff,1.60,front+.371,.10,.03,.10,Math.PI/2);
+    }
     b(iron,x+.29,.83,front+.2,.055,.1,.065);
     for(let j=0;j<5;j++) b(wood,x-.4+j*.2,.91,front+.17,.015,1.50,.021);
     for(let i of [-1,1]){
       const wx=x+i*.9,wy=h*.70;
-      b(wood,wx,wy,front,.82,1.13,.13);
+      b(trim,wx,wy,front,.82,1.13,.13);
+      if((num+i)%3!==0){
+        for(const side of [-1,1])b(num%2?damask:painted,wx+side*.49,wy,front+.08,.24,1.03,.075,0,side*.28,0);
+        for(const side of [-1,1])b(copper,wx+side*.48,wy+.34,front+.113,.23,.027,.026);
+      }
       b(num%3===0&&i>0?dark:windowLit,wx,wy,front+.08,.64,.95,.04);
       b(iron,wx,wy,front+.11,.045,.95,.045);
       b(iron,wx,wy,front+.115,.67,.046,.045);
@@ -169,7 +245,11 @@ export function createWorld(THREE, scene) {
   const houses=[[-14,-13.6,3.8,3.65,4.9],[-10,-14.3,3.95,4.7,5.5],[-5.87,-14.8,4.1,4.5,4.4],[-1.85,-15.1,3.9,4.35,4.95],[2.16,-15.6,4.1,3.9,5.8],[6.75,-16.1,4.9,4.1,4.55],[11.8,-15.1,4.7,4.4,5.15]];
   houses.forEach((h,i)=>building(...h,i));
   // Outlying coast meets the horizon behind the tenements, so the skyline is grounded.
-  b(slate,0,-1.13,-25.3,100,2.15,17.8);
+  b(slate,2,-1.33,-25.9,38,2.27,18.4);
+  for(let j=0;j<8;j++){
+    const z=-15.5-j*2.35,x=-16.3-(j%3)*1.04;
+    prim(sphere,slate,x,-.97,z,5.4+rand()*2.1,2.48+rand()*1.94,4.1+rand()*1.83,0,rand()*2,0,tint(.53,.87));
+  }
   for(let j=0;j<9;j++)prim(sphere,slate,-32+j*8,-1.2,-33-rand()*6,11+rand()*8,4+rand()*4,8+rand()*5,0,rand()*2,0,tint(.58,.89));
   // Soft-profile skyline for the rear frames at low cost.
   for(let j=0;j<12;j++){
@@ -177,6 +257,7 @@ export function createWorld(THREE, scene) {
     b(slate,x,h/2,z,4.45,h,2.8,0,0,0,tint(.60,1.02));
     roof(x,h,z,4.4,1.6,3.0);
   }
+  const sailcloth=[];
   function awning(x,y,z,w,d,mat) {
     const geo=new THREE.PlaneGeometry(w,d,12,8);
     geo.rotateX(-Math.PI/2);
@@ -184,7 +265,12 @@ export function createWorld(THREE, scene) {
     for(let i=0;i<p.count;i++){
       let px=p.getX(i),pz=p.getZ(i);
       p.setY(i,-pz*.22-.12*Math.cos(px/w*Math.PI)+.028*Math.cos(px/w*Math.PI*9));
-    }geo.computeVertexNormals();mesh(geo,mat,x,y,z);
+    }geo.computeVertexNormals();
+    const sheet=mesh(geo,mat,x,y,z);sheet.name='Wind-bent sailcloth';sailcloth.push({p,geo,base:p.array.slice(),x,w,d});
+    for(let j=0;j<9;j++){
+      const qx=x-w*.48+j*w*.12;
+      b(mat,qx,y-d*.114-.10,z+d*.493,.27,.19,.047,0,0,(j%2 ?1:-1)*.05);
+    }
   }
   function crate(x,y,z,s=.65,d=.74,rot=0) {
     const w=s,h=s*.79;
@@ -231,6 +317,27 @@ export function createWorld(THREE, scene) {
   for(const [x,z,r] of [[-7.4,-1,.2],[-6.55,-.9,-.1],[.8,1.5,.14],[9.1,-2,.45],[9.9,-2.6,.09],[-12,1.9,.15],[-11.1,1.75,.2],[5.02,-3.0,-.12]])crate(x,0,z,.66,.76,r);
   crate(-6.58,.52,-.94,.48,.53,-.15);
   for(const [x,z,s] of [[-4.5,-4.4,1],[-5.18,-4.58,.87],[6.0,-1.8,1],[6.67,-1.92,.91],[-13.7,1.4,1],[11.94,-.24,.9]])barrel(x,z,s);
+  // Authored waterfront silhouettes: fish-seller scales, net racks, discarded rigging.
+  for(const [x,z,ang] of [[-5.95,-5.1,-.13],[-12.38,-3.67,.25],[5.5,1.94,.06]]){
+    for(const dx of [-.72,.72])b(wetwood,x+dx,.91,z,.14,1.81,.14,0,ang,0);
+    b(wood,x,1.71,z,1.54,.095,.087,0,ang,0);
+    for(let j=0;j<12;j++){
+      const f=j/12, Y=.38+rand()*.15;
+      beam(rope,[x-.65+f*1.3,1.69,z],[x-.52+f*1.04,Y,z+.079],.020,.020,cylinder);
+      if(j<7)beam(rope,[x-.60,1.55-j*.15,z],[x+.63,1.47-j*.16,z+.026],.020,.020,cylinder);
+    }
+  }
+  c(iron,-7.56,1.04,-8.33,.04,.52,.04);
+  beam(copper,[-7.99,1.28,-8.33],[-7.15,1.22,-8.33],.032,.032,cylinder);
+  for(const x of [-7.93,-7.21]){
+    const h=x<-7.5?.91:.86;
+    beam(rope,[x,1.26,-8.33],[x,h,-8.33],.013,.013,cylinder);
+    c(copper,x,h,-8.33,.27,.025,.22);
+  }
+  for(const [x,z] of [[3.89,6.14],[-6.78,2.39],[8.8,10.91]]){
+    const y=x>7?.55:z>3?.082:.015;
+    for(let j=0;j<3;j++)prim(tRing,rope,x+j*.01,y+.025+j*.021,z,.46-j*.07,.46-j*.07,.46-j*.07,Math.PI/2,0,j*.43);
+  }
   // Floodgate platform and paired stone piers (controls are at x10,z1).
   for(const x of [8.8,11.5]){
     b(edge,x,1.1,1.38,.82,2.49,.95);
@@ -353,7 +460,7 @@ export function createWorld(THREE, scene) {
   const seaG=new THREE.PlaneGeometry(170,150,160,132);
   seaG.rotateX(-Math.PI/2);
   const seaMat=new THREE.ShaderMaterial({
-    uniforms:{uTime:{value:0},uWeather:{value:.5}},
+    uniforms:{uTime:wx,uWeather:cloudCover,uFlash:flash},
     vertexShader:`
       uniform float uTime; varying vec3 wPos; varying vec3 wNormal; varying float foam;
       void main(){
@@ -371,13 +478,15 @@ export function createWorld(THREE, scene) {
         gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);
       }`,
     fragmentShader:`
-      uniform float uTime; uniform float uWeather; varying vec3 wPos; varying vec3 wNormal; varying float foam;
+      uniform float uTime; uniform float uWeather; uniform float uFlash; varying vec3 wPos; varying vec3 wNormal; varying float foam;
+      ${atmosphereGLSL}
       void main(){
         vec3 n=normalize(wNormal+vec3(sin(wPos.x*11.+wPos.z*5.+uTime*2.)*.033,0.,cos(wPos.z*13.-wPos.x*3.+uTime*1.7)*.031));
         vec3 v=normalize(cameraPosition-wPos);
         float fres=pow(1.-max(0.,dot(n,v)),4.);
         float fade=smoothstep(10.,80.,length(cameraPosition-wPos));
-        vec3 col=mix(vec3(.026,.104,.107),vec3(.17,.24,.27),fres*.80);
+        vec3 bounce=skyColor(reflect(-v,n),uTime,uWeather,uFlash);
+        vec3 col=mix(vec3(.012,.074,.079),bounce,fres*.83+.09);
         float spec=pow(max(0.,dot(n,normalize(v+normalize(vec3(-.46,.51,-.63))))),65.);
         col+=vec3(.52,.44,.37)*spec*.38;
         float harbor=exp(-abs(wPos.z-2.71)*3.3)*step(-.72,sin(wPos.x*4.1+uTime*.80));
@@ -404,16 +513,57 @@ export function createWorld(THREE, scene) {
   floodedGeo.setIndex([0,5,1,1,5,2,2,5,4,2,4,3]);floodedGeo.computeVertexNormals();
   const floodedMat=new THREE.MeshStandardMaterial({color:0x44696a,metalness:.21,roughness:.21,transparent:true,opacity:0,depthWrite:false});
   const marketFlood=mesh(floodedGeo,floodedMat);marketFlood.castShadow=false;marketFlood.renderOrder=2;marketFlood.visible=false;
-  const puddleMat=material(0x526871,.15,.34);
-  for(const [x,z,a,d] of [[-.95,-1.52,1.3,.36],[2.54,1.06,.79,.48],[-3.94,-3.54,1.89,.61],[8.12,.43,1.08,.45],[-8.2,-4.13,1.88,.72]]){
-    const h=new THREE.CircleGeometry(1,20);h.rotateX(-Math.PI/2);
+  // Broken water-film pockets. Sky reflection is directional, lantern reflections use fixtures
+  // reflected beneath each pool plane (not an SSR/planar scene capture).
+  const puddleMat=new THREE.ShaderMaterial({
+    uniforms:{uTime:wx,uCloud:cloudCover,uRain:rainAmount,uFlash:flash,
+      lamps:{value:lightPos.map(v=>new THREE.Vector3(...v))}},
+    transparent:true, depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
+    vertexShader:`varying vec2 uvFoot;varying vec3 wp;
+      void main(){uvFoot=uv*2.-1.;wp=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+    fragmentShader:`uniform float uTime,uCloud,uRain,uFlash;uniform vec3 lamps[${lightPos.length}];
+      varying vec2 uvFoot;varying vec3 wp;
+      ${atmosphereGLSL}
+      void main(){
+        float r=length(uvFoot);
+        float margin=r+sin(uvFoot.x*28.+uvFoot.y*21.)*.095+fb(uvFoot*8.)*.17;
+        float alpha=1.-smoothstep(.71,.95,margin);
+        float spot=0.;vec2 cell=floor(wp.xz/.30),f=fract(wp.xz/.30);
+        for(int j=0;j<3;j++){
+          vec2 center=vec2(.22+float(j)*.27, h2(cell+float(j)*3.71));
+          float age=fract(uTime*.63+h2(cell+float(j)*2.78));
+          float ring=abs(length(f-center)-age*.43);
+          spot+=(1.-smoothstep(.012,.051,ring))*pow(1.-age,2.)*uRain;
+        }
+        vec3 n=normalize(vec3(.040*sin(wp.z*15.+wp.x*5.-uTime*3.5)+spot*.04,
+                             1.,.053*sin(wp.z*12.-wp.x*13.+uTime*2.1)-spot*.045));
+        vec3 viewDir=normalize(cameraPosition-wp);
+        float fres=pow(1.-max(.0,dot(n,viewDir)),3.1);
+        vec3 col=mix(vec3(.028,.046,.048),skyColor(reflect(-viewDir,n),uTime,uCloud,uFlash),.44+fres*.49);
+        for(int i=0;i<${lightPos.length};i++){
+          vec3 lamp=lamps[i];
+          float h=max(.15,lamp.y-wp.y);
+          vec3 lightDir=normalize(lamp-wp);
+          float nearLamp=exp(-.21*dot(lamp.xz-wp.xz,lamp.xz-wp.xz));
+          float shaped=pow(max(0.,dot(reflect(-viewDir,n),lightDir)),mix(45.,19.,uRain))*nearLamp;
+          col+=vec3(.93,.32,.073)*shaped*(.50+.15*sin(float(i)+uTime*4.3))*(.73+spot*.4)/sqrt(h);
+        }
+        col+=vec3(.05,.09,.096)*spot;
+        gl_FragColor=vec4(col,alpha*(.48+.30*fres));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  for(const [x,z,a,d] of [[-.95,-1.52,1.3,.36],[.5,1.83,1.13,.49],[-4.24,1.35,1.39,.50],[-3.94,-3.54,1.89,.61],[8.12,.43,1.08,.45],[9.93,1.07,1.58,.51],[-8.2,-4.13,1.88,.72],[-8.02,-6.23,1.54,.57],[3.18,-5.04,1.42,.43],[.25,-9.10,.85,.32]]){
+    const h=new THREE.CircleGeometry(1,25);h.rotateX(-Math.PI/2);
     const P=h.attributes.position;
-    for(let j=1;j<P.count;j++){let a=1+Math.cos(j*2.3)*.10;P.setX(j,P.getX(j)*a);P.setZ(j,P.getZ(j)*a);}
-    const q=mesh(h,puddleMat,x,.009,z);q.scale.set(a,1,d);q.castShadow=false;
+    for(let j=1;j<P.count;j++){const v=1+Math.cos(j*2.3)*.14;P.setX(j,P.getX(j)*v);P.setZ(j,P.getZ(j)*v);}
+    const q=mesh(h,puddleMat,x,.019,z);q.scale.set(a,1,d);q.rotation.y=(rand()-.5)*.46;q.castShadow=false;q.receiveShadow=false;q.renderOrder=3;
   }
   // Broad moonlight / dusk and three prioritized practicals, plus fixture art.
-  const hemi=new THREE.HemisphereLight(0xaabfc9,0x44423a,1.60);
-  const sun=new THREE.DirectionalLight(0xffdfb2,2.20);
+  const hemi=new THREE.HemisphereLight(0xbacbd2,0x3f3831,1.34);
+  const sun=new THREE.DirectionalLight(0xffdaa9,2.16);
   sun.position.set(-8,12,6);sun.target.position.set(0,0,-3);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-19;sun.shadow.camera.right=19;
@@ -436,7 +586,7 @@ export function createWorld(THREE, scene) {
     fragmentShader:`uniform float opacity;varying float A;void main(){gl_FragColor=vec4(.63,.74,.80,A*opacity);}`});
   const rain=new THREE.LineSegments(geo,rMat);rain.frustumCulled=false;world.add(rain);
   function update(t,dt,state={}){
-    time=t;
+    time=t;wx.value=t;
     const sky=state.sky==='clear'?0:state.sky==='storm'?1:.58;
     const opened=Boolean(state.flooded||state.gateOpen||state.gateOpened);
     seaMat.uniforms.uTime.value=t;
@@ -447,8 +597,25 @@ export function createWorld(THREE, scene) {
     floodedMat.opacity=lerp(floodedMat.opacity,opened?.68:0,1-Math.exp(-Math.min(.05,dt||.016)*1.9));
     marketFlood.visible=floodedMat.opacity>.006;
     rMat.uniforms.t.value=t;
-    rMat.uniforms.opacity.value=.21*sky;
-    rain.visible=sky>.05&&!state.interior&&!state.reducedMotion;
+    const dtS=Math.min(.05,dt||.016);
+    const ease=1-Math.exp(-dtS*.70);
+    cloudCover.value=lerp(cloudCover.value,.29+sky*.65,ease);
+    rainAmount.value=lerp(rainAmount.value,sky,ease);
+    const pulse=t%21.7;
+    flash.value=sky>.85?.68*Math.exp(-Math.abs(pulse-13.2)*27)+.41*Math.exp(-Math.abs(pulse-13.41)*41):0;
+    sun.intensity=2.2-sky*.26+flash.value*2.4;
+    hemi.intensity=1.33+flash.value*.39;
+    rMat.uniforms.opacity.value=.22*rainAmount.value;
+    // Fabric reacts to the same direction as drop drift; normals are recomputed 12 times/s.
+    if(Math.floor(t*12)!==Math.floor((t-dtS)*12))for(const item of sailcloth){
+      const {p,geo,base,w,d,x}=item;
+      for(let j=0;j<p.count;j++){
+        const x0=base[j*3],z0=base[j*3+2],edge=Math.min(1,Math.abs(x0/w)*.53+Math.abs(z0/d)*1.95);
+        p.array[j*3+1]=base[j*3+1]+Math.sin(t*2.9-z0*4.1-x0*1.7+x*.37)*edge*(.022+.051*rainAmount.value);
+      }
+      p.needsUpdate=true;geo.computeVertexNormals();
+    }
+    rain.visible=rainAmount.value>.06&&!state.interior&&!state.reducedMotion;
     practicals.forEach((p,i)=>{p.intensity=([20,17,12,18,7,10,5][i]||9)*(.9+.065*Math.sin(t*2.63+i)+.027*Math.sin(t*7.54+i*.47));});
   }
   return {root:world,sea,rain,marketFlood,lamps:practicals,floodDoor,update,

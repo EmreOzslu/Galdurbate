@@ -1,15 +1,14 @@
 # Galdurbate · Kayıp Gelgit
 
-**[Kayıp Vapur 3B bölümünü oyna](https://kayip-gelgit.emreco.chatgpt.site/)**  
-Bu önizleme hesap sahibine açık; ChatGPT oturumu gerekebilir.
+**[Fener Altında sürümünü oyna](https://kayip-gelgit.emreco.chatgpt.site/)**  
+Tarayıcı bağlantısı hesap sahibine açık; ChatGPT oturumu gerekebilir.
 
-Veyr İskelesi'nde Mira'yla konuş, vapura ulaş ve yolcuların isimlerinin kime ait olduğuna karar ver. Bu, yeni 3B üretim hattını sınayan kısa bir bölüm; Baldur’s Gate 3 ölçeğinde tam oyun veya Unreal build’i değil.
+İskeleye in, **Mira’yla konuş** ve istersen diyaloğun üç farklı kamera planını görmek için birkaç saniye bekle. Bu sahne oynanan dünyada gerçek zamanlı çizilir. Sahnenin ardından kanıt, vana, bakım kanalı veya sıra tabanlı çatışma rotalarıyla vapura çıkılabilir.
 
-- **3B sahne:** Islak taş rıhtım, tuz pazarı, hareketli set, dalgalı su, dinamik gölge, yağmur ve yanaşmış vapur. Yürümek için zemine ya da hedef işaretine tıkla/dokun.
-- **Görev:** Kanıt, vana, bakım kanalı veya sıra tabanlı çatışma; ardından iki kamp sonu. Vana alt pazar rotasını değiştirir. Oturum bu tarayıcıda saklanır.
-- **Rig:** Blender'da 21 kemik ve 5 hareket klibi; aynı iskeletle Three.js GLB. Şimdilik karakterler ortak gövde kullanır. Yakın konuşma kamerası ve stilize yüz var; dudak eşleme ve ham mocap yok.
-- **Fizik:** Rapier ile 60 Hz sabit adımda vana yanında fırlayan varilin çarpışması. Görsel su, tam akışkan simülasyonu değildir.
-- **Üretim:** [30 maddelik hedef](docs/UC-BOYUTLU-STANDART.md) · [Blender/Unreal aktarımı](docs/URETIM.md) · [Eski 2B sürümün kaynak arşivi](https://github.com/EmreOzslu/Galdurbate/tree/efdcfc4d77ba9d0fa96ce6fa69c4063e07aadc6f)
+- **Karakter:** Mira ve İzci ayrı yüz, saç ve kıyafet geometrisine sahip. Mira 25, İzci 21 kemik; sekiz ve beş animasyon klibi. Vücut yönü diyalogda diğer karakteri takip eder.
+- **Dünya:** Islak taş derinliği, yerel fener ve gökyüzü yansımaları, rüzgâr, parçalı su birikintileri ve ayrıştırılmış fırtına/ortam sesi. Yansımalar yaklaşık; ışın izleme değildir.
+- **Üretim:** [20 maddelik yönerge](docs/YIRMI-URETIM-YONERGESI.md) · [Uygulama durumu ve UE5 aktarımı](docs/URETIM.md). Önceki 3B sürüm [8f6296b](https://github.com/EmreOzslu/Galdurbate/tree/8f6296b7cd9a4db570f147353d3ce3ed83b911fb), 2B prototip [efdcfc4](https://github.com/EmreOzslu/Galdurbate/tree/efdcfc4d77ba9d0fa96ce6fa69c4063e07aadc6f) üzerinden erişilebilir.
+- **Sınır:** Stilize gerçek zamanlı Three.js/WebGL 2 sürümü; Unreal build’i veya fotogerçekçi AAA oyun değil. Seslendirme, mocap, tam ayak IK ve fiziksel iPad performans ölçümü henüz yok.
 
 ## Yerelde çalıştır
 ```sh
@@ -19,4 +18,4 @@ npm run dev
 # Yayın çıktısı: npm run build → dist/
 ```
 
-Oynarken Kamera düğmesi veya Q ile açıyı değiştir; masaüstünde fare tekeri yakınlaştırır. E yakındaki noktayı açar.
+Zemine veya yer işaretine dokunarak yürü. Kamera düğmesi ve Q açıyı değiştirir; E yakındaki nesneyi açar. Kayıtlar aynı tarayıcıdaki önceki 3B sürümle uyumludur.

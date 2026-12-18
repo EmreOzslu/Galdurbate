@@ -1,7 +1,7 @@
 import bpy, math, os
 from mathutils import Vector
 from math import pi,sin,cos
-D='/tmp/veyr-rig'
+D=os.path.dirname(os.path.abspath(__file__))
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 def mat(n,c,metal=0,rough=.7):
  m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*c,1);p.inputs['Metallic'].default_value=metal;p.inputs['Roughness'].default_value=rough
@@ -12,7 +12,7 @@ def bn(n,h,t,p=None):
  b=ad.edit_bones.new(n);b.head=h;b.tail=t
  if p:b.parent=ad.edit_bones[p]
  return b
-bn('Hips',(0,0,.93),(0,0,1.04));bn('Spine',(0,0,1.04),(0,0,1.20),'Hips');bn('Chest',(0,0,1.20),(0,0,1.46),'Spine');bn('Neck',(0,0,1.46),(0,0,1.55),'Chest');bn('Head',(0,0,1.55),(0,0,1.76),'Neck');bn('Jaw',(0,-.012,1.587),(0,-.08,1.558),'Head');bn('CoatTail',(0,.075,1.06),(0,.15,.65),'Hips')
+bn('Hips',(0,0,.93),(0,0,1.04));bn('Spine',(0,0,1.04),(0,0,1.20),'Hips');bn('Chest',(0,0,1.20),(0,0,1.46),'Spine');bn('Neck',(0,0,1.46),(0,0,1.55),'Chest');bn('Head',(0,0,1.55),(0,0,1.76),'Neck');bn('Jaw',(0,-.012,1.587),(0,-.08,1.558),'Head');bn('Brow.L',(.032,-.069,1.668),(.032,-.091,1.668),'Head');bn('Brow.R',(-.032,-.069,1.668),(-.032,-.091,1.668),'Head');bn('Lid.L',(.032,-.075,1.659),(.032,-.096,1.659),'Head');bn('Lid.R',(-.032,-.075,1.659),(-.032,-.096,1.659),'Head');bn('CoatTail',(0,.075,1.06),(0,.15,.65),'Hips')
 for side,s in [('L',1),('R',-1)]:
  bn('Collar.'+side,(0,0,1.43),(s*.162,0,1.43),'Chest');bn('UpperArm.'+side,(s*.162,0,1.43),(s*.232,-.001,1.17),'Collar.'+side);bn('Forearm.'+side,(s*.232,-.001,1.17),(s*.253,-.023,.961),'UpperArm.'+side);bn('Hand.'+side,(s*.253,-.023,.961),(s*.251,-.034,.86),'Forearm.'+side);bn('Thigh.'+side,(s*.085,.008,.96),(s*.094,-.011,.54),'Hips');bn('Shin.'+side,(s*.094,-.011,.54),(s*.100,.005,.15),'Thigh.'+side);bn('Foot.'+side,(s*.100,.005,.15),(s*.100,-.10,.080),'Shin.'+side)
 bpy.ops.object.mode_set(mode='OBJECT')
@@ -94,10 +94,12 @@ for s in [-1,1]:
  ell('Ear',(s*.084,.004,1.646),(.017,.020,.029),skin,'Head',14,9)
  ell('Ear inner',(s*.092,-.009,1.649),(.007,.011,.016),skin2,'Head',10,7)
  ell('Ear stud',(s*.092,-.009,1.625),(.006,.005,.005),bronze,'Head',10,7)
+ lid='Lid.L' if s>0 else 'Lid.R'; brow='Brow.L' if s>0 else 'Brow.R'
+ ell('Moving eyelid',(s*.032,-.078,1.662),(.020,.004,.0038),skin,lid,14,8)
  ell('Eye edge',(s*.032,-.067,1.654),(.023,.009,.009),skin2,'Head',16,9)
  ell('Eye sclera',(s*.032,-.071,1.653),(.018,.007,.006),white,'Head',16,9)
  ell('Grey iris',(s*.032,-.077,1.653),(.008,.003,.007),iris,'Head',14,9);ell('Pupil',(s*.032,-.079,1.653),(.003,.0014,.004),ink,'Head',10,7)
- tube('Brow',(s*.015,-.071,1.668),(s*.050,-.060,1.674),.004,.002,ink,'Head',8)
+ tube('Brow',(s*.015,-.071,1.668),(s*.050,-.060,1.674),.004,.002,ink,brow,8)
 ell('Nasal bridge',(0,-.068,1.639),(.014,.018,.026),skin,'Head',16,10);ell('Nose tip',(0,-.083,1.626),(.017,.013,.011),skin,'Head',18,11)
 ell('Lip crease',(0,-.075,1.599),(.025,.004,.003),ink,'Head',18,10)
 ell('Upper lip',(0,-.076,1.603),(.025,.008,.0045),lip,'Head',18,10);ell('Lower lip',(0,-.076,1.597),(.023,.007,.004),lip,'Jaw',18,10)
@@ -116,9 +118,9 @@ body=bpy.context.object;body.name='Mira | wearable character';body.parent=arm;mo
 scene=bpy.context.scene;scene.render.fps=30;arm.show_in_front=True
 def pose(fr,rots,offset=(0,0,0)):
  for b in arm.pose.bones:
-  b.rotation_mode='XYZ';b.rotation_euler=tuple(math.radians(v) for v in rots.get(b.name,(0,0,0)));b.location=offset if b.name=='Hips' else (0,0,0)
+  b.rotation_mode='XYZ';b.rotation_euler=tuple(math.radians(v) for v in rots.get(b.name,(0,0,0)));b.location=offset if b.name=='Hips' else rots.get('loc:'+b.name,(0,0,0))
   b.keyframe_insert(data_path='rotation_euler',frame=fr,group=b.name)
-  if b.name=='Hips':b.keyframe_insert(data_path='location',frame=fr,group=b.name)
+  if b.name=='Hips' or b.name.startswith(('Lid.','Brow.')):b.keyframe_insert(data_path='location',frame=fr,group=b.name)
 def action(name, frames):
  a=bpy.data.actions.new(name);arm.animation_data_create();arm.animation_data.action=a
  for fr,rots,off in frames:pose(fr,rots,off)
@@ -131,6 +133,11 @@ action('Walk',[(fr,gait(s), (0,.018 if s==0 else 0,0)) for fr,s in [(1,1),(9,0),
 action('Talk',[(fr,idle|{'Head':(hx,0,hz),'Jaw':(j,0,0),'Chest':(.8,0,hz/2),'Forearm.R':(f,0,-4)},(0,0,0)) for fr,hx,hz,j,f in [(1,0,-4,0,7),(7,-2,-6,11,9),(14,2,3,4,26),(20,3,2,14,35),(27,0,-4,1,22),(34,-1,1,12,10),(45,0,-4,0,7)]])
 action('Gesture',[(fr,idle|{'UpperArm.R':(up,0,20),'Forearm.R':(low,0,-6),'Head':(-3,0,7)},(0,0,0)) for fr,up,low in [(1,-3,7),(10,35,40),(22,56,63),(29,51,59),(46,-3,7)]])
 action('Guard',[(fr,idle|{'Chest':(ch,0,7),'UpperArm.L':(p,0,-14),'Forearm.L':(q,0,8),'Thigh.L':(k,0,-7),'Shin.L':(-k,0,0)},(0,-.023*sin((fr-1)/40*pi),0)) for fr,p,q,ch,k in [(1,3,8,0,0),(8,48,87,5,12),(24,48,88,5,12),(41,3,8,0,0)]])
+def expr(blink=0, left=0, right=0):
+ return {'loc:Lid.L':(0,0,.012*blink),'loc:Lid.R':(0,0,.012*blink),'loc:Brow.L':(0,0,-.006*left),'loc:Brow.R':(0,0,-.006*right)}
+action('Listen',[(fr,idle|expr(b,l,r)|{'Head':(x,0,z),'Neck':(0,0,z*.35),'Chest':(1.3,0,z*.14)},(0,.003,0)) for fr,x,z,b,l,r in [(1,0,2,0,0,.3),(10,-3,6,0,.8,.3),(17,-2,4,1,.4,.4),(21,-1,5,0,.25,0),(41,1,2,0,.25,.2),(67,0,2,0,0,.3)]])
+action('Blink',[(f,idle|expr(b),(0,0,0)) for f,b in [(1,0),(4,1),(7,0),(20,0)]])
+action('Concern',[(fr,idle|expr(b,l,r)|{'Head':(x,0,z),'Neck':(0,0,z*.22),'Jaw':(j,0,0),'Chest':(2,0,3)},(0,.005,0)) for fr,x,z,b,l,r,j in [(1,0,-3,0,0,0,0),(8,3,-6,0,1,.65,3),(18,5,-11,0,.6,1,5),(26,2,-5,1,.55,.5,0),(30,2,-5,0,.4,.3,0),(59,0,-3,0,0,0,0)]])
 scene.frame_start=1;scene.frame_end=73
 for tr in arm.animation_data.nla_tracks:tr.mute=False
 bpy.ops.object.select_all(action='DESELECT');arm.select_set(True);body.select_set(True);bpy.context.view_layer.objects.active=arm
