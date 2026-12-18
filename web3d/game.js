@@ -1,0 +1,86 @@
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import Rapier from '@dimforge/rapier3d-compat';
+import {createWorld} from './world.js';
+import {actors,points,walkable,battlePoint,path} from './map.js';
+import {fresh,restore,objective,route,resolve,reserveEnding,battleStart,battleStep} from './rules.mjs';
+const $=s=>document.getElementById(s), live=['hud','controls','trail'];
+const touch=matchMedia('(pointer:coarse)').matches;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const key='veyr-web3d-save-v1';
+let state=fresh(), hasSave=false;
+try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, audio=null,silent=false,msgTimer,walkMeters=0;
+try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
+const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
+function makeNoise(){if(audio||silent)return;try{const C=window.AudioContext||window.webkitAudioContext;audio=new C();const b=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=.94*l+(Math.random()-.5)*.03;d[i]=l;}const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();src.buffer=b;src.loop=true;filter.type='lowpass';filter.frequency.value=680;gain.gain.value=.48;src.connect(filter).connect(gain).connect(audio.destination);src.start();}catch{}}
+function tone(hz,vol=.1,decay=.26){if(!audio||silent)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*.54,t+decay);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+decay);o.connect(g).connect(audio.destination);o.start();o.stop(t+decay+.02);}catch{}}
+function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTimeout(()=>$('status').textContent='',2600);}
+function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
+function toggleTrail(on){$('routeList').hidden=!on;$('routeToggle').setAttribute('aria-expanded',String(on));}
+function dialog(name,title,line,choices,id){$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
+function close(){mode=null;$('panel').hidden=true;$('trail').hidden=!active;}
+function act(id){
+ if(id==='mira'&&state.outcome){say('Mira kampa geçti.');return;}
+ if(id==='mira')return dialog('Mira · iskele bekçisi','Dönen gemi','Karantina diyorlar. Ama vapur üç gündür görünen hiçbir kıyıya uğramadı. Listede kendi adımı gördüm.',[['“Mührü ve listeyi bulurum.”',()=>{state.met=true;save();close();}]],id);
+ if(id==='manifest'){state.manifest=true;save();tone(285);return dialog('Kamış deposu','Eksik yolcu listesi','Listede on sekiz kişi var. Vapurun dönüş sayfasında aynı adlar bu kez “rızası alındı” diye işaretlenmiş.',[['Listeyi sakla',close]],id);}
+ if(id==='seal'){state.seal=true;save();tone(285);return dialog('Tuz pazarı','Soğuk pirinç','Karantina mühründeki kırlangıç ters basılmış. Mira’nın işaretinden farklı; resmi mühür değil.',[['Mührü sakla',close]],id);}
+ if(id==='set'){if(!state.met){say('Önce iskelede Mira ile konuş.');return;}if(state.route){say('Vapur iskelesinden ilerle.');return;}
+ return dialog('Set kapısı','Vapura nasıl gireceksin?','Sahte kararın yazılı kanıtı varsa muhafızı vazgeçirebilirsin. Vanayı açarsan vapur yana oturur ama pazar sular altında kalır.',[['Kanıtı göster',()=>pick('kanıt'),!(state.manifest&&state.seal)],['Vanayı aç',()=>{if(pick('vana'))spill();}],['Bakım kanalına gir',()=>pick('kanal')],['Muhafızla yüzleş',()=>{state.battle=battleStart();updateBattle();}],['Geri dön',close]],id);}
+ if(id==='ferry'){if(!resolve(state)){say(state.outcome?'Kamp seni bekliyor.':'Önce set kapısında bir yol seç.');return;}
+ save();mira.root.position.set(-2,0,-8);tone(110,.14,.5);return dialog('Kayıp Vapur','İsimlerin bedeli',state.route==='vana'?'Vapur yana vurdu. Yolcular çıktı ama pazarın alt sokağı su altında. Listede hâlâ isimler var.':state.route==='kanıt'?'Mühür kırıldı. Yolcular sırayla güverteden indi; kimse Çan’a bir isim vermek zorunda kalmadı.':'Vapurun alt güvertesine ulaştın. Bazı yolcular burada. Çan defteri dolu, imza sayfası ise kazınmış.',[['Kampa dön',close]],id);}
+ if(id==='camp'){if(!state.outcome){say('Mira seni vapurdan sonra kampta bekliyor.');return;}if(state.epilogue){return dialog('Gün doğumu','Veyr’de bir gece',state.choice==='koru'?'Yolcuların adlarını açıklamadın. Sabah meydanda gerçek hikâyeyi bilen yalnızca birkaç kişi vardı.':'Defteri meydanda okudun. Aileler gerçeği öğrendi; isimleri taşıyanlar artık gizlenemeyecek.',[['Dünyaya dön',close]],id);}
+ return dialog('Mira · kamp','Bir liste, iki bedel',state.route==='vana'?'Pazarcılar bu gece dükkânlarını kaybetti. Onlara borçluyuz. Ama vapurun listesi hâlâ bizim elimizde.':'Bu defterle yaptıklarını herkese gösterebiliriz. Ama adları okursak kurtardığımız insanları yeniden hedefe koyabiliriz.',[['Yolcuların adlarını koru',()=>{reserveEnding(state,'koru');save();act(id);}],['Defteri meydanda oku',()=>{reserveEnding(state,'yayımla');save();act(id);}],['Düşünmek istiyorum',close]],id);}
+}
+function pick(method){if(!route(state,method))return false;save();close();tone(method==='vana'?88:195,.1,.5);say(method==='vana'?'Vana açıldı · alt pazar yükselen su altında':method==='kanal'?'Bakım kapısı açık · güverteye geç':'Vapur yolu açıldı');return true;}
+function updateBattle(){
+ const b=state.battle;if(b.done){setClip(guard,b.win?'Gesture':'Idle');if(b.win){pick('çatışma');setClip(hero,'Idle');}else{state.battle=null;close();say('Geri çekildin. Diğer yollar açık.');}return;}
+ dialog('Taktik sıra · set','Kıyı muhafızı',`Can ${b.hp}/5 · Muhafız ${b.enemy}/3 · Yakınlık ${b.guard-b.hero} adım. İki adım ilerleyip işaret kolunu çekersen dövüşmeden geçebilirsin.`,[['İlerle',()=>turn('move'),b.guard-b.hero<=1],['Vur',()=>turn('attack'),b.guard-b.hero!==1],['Savun',()=>turn('block')],['Kolu çek',()=>turn('lever'),b.hero<2],['Geri çekil',()=>turn('retreat')]],'battle');
+}
+function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
+function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current];if(old&&old!==action)old.fadeOut(.14);action.reset().fadeIn(.14).play();char.current=name;}
+function character(copy,tint){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null};setClip(c,'Idle');return c;}
+function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
+function session(){
+ if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);makeNoise();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
+}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<.8?52:42;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+function nearInteract(){const p=hero.root.position;let d=2.10,id=null;for(const [k,q] of Object.entries(points)){const kD=Math.hypot(q.x-p.x,q.z-p.z);if(kD<d&&!(k==='mira'&&state.outcome)){d=kD;id=k;}}return id;}
+function select(x,z){const p=hero.root.position;if(hover==='mira'||hover==='camp'){const dx=p.x-x,dz=p.z-z,len=Math.hypot(dx,dz);if(len>1.03){x+=dx/len*.9;z+=dz/len*.9;}}remaining=path(p.x,p.z,x,z,state);target=remaining.shift()||null;if(!target){hover=null;say('Oraya yürünmüyor.');}}
+function frame(now){requestAnimationFrame(frame);const elapsed=Math.min(.25,(now-last)/1000),dt=Math.min(.085,elapsed);last=now;tick+=dt;if(document.hidden)return;
+ if(active&&!mode&&target){const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);if(d<.10){p.x=target.x;p.z=target.z;p.y=stage.groundY(p.x,p.z)??0;target=remaining.shift()||null;if(!target){setClip(hero,'Idle');if(hover){act(hover);hover=null;}}}else{const speed=Math.min(d,dt*3.4),x=p.x+dx/d*speed,z=p.z+dz/d*speed;if(walkable(x,z,state)){p.x=x;p.z=z;p.y=stage.groundY(x,z)??0;walkMeters+=speed;if(walkMeters>.63){walkMeters=0;tone(z>2.85?102:138,.036,.085);}const yaw=Math.atan2(dx,dz);(hero.root.rotation.y+=Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y))*Math.min(1,dt*13));setClip(hero,'Walk');}else{target=null;hover=null;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}}}
+ if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
+ setClip(mira,mode==='mira'||mode==='camp'?'Talk':'Idle');
+ for(const c of [hero,mira,guard])c?.mixer.update(dt);
+ accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
+ if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
+ stage.update(tick,dt,{...state,flooded:state.route==='vana',sky:state.epilogue?'clear':'rain',reducedMotion:reduced});
+ const hp=hero.root.position;
+ if(!active){aim.set(1.7,.25,2.1);desired.set(17+Math.sin(tick*.13)*2,10,18+Math.cos(tick*.11)*2);}
+ else if(mode==='mira'||mode==='camp'){
+   const person=mira.root.position;aim.set(person.x,1.27,person.z);desired.set(person.x-.52,1.65,person.z+1.92);
+ }else if(mode==='battle'){aim.set((hero.root.position.x+guard.root.position.x)/2,.6,hero.root.position.z);desired.set(aim.x+4,6,aim.z+7);}
+ else{aim.set(hp.x,.55,hp.z);desired.set(hp.x+Math.sin(angle)*11*zoom,10.2*zoom,hp.z+Math.cos(angle)*11*zoom);}
+ desired.lerp(camera.position,reduced?0:Math.exp(-elapsed*5.9));camera.position.copy(desired);look.lerp(aim,reduced?1:1-Math.exp(-elapsed*7.3));camera.lookAt(look);renderer.render(scene,camera);
+}
+async function boot(){
+ scene=new T.Scene();
+ renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(touch?1.45:1.75,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;$('viewport').append(renderer.domElement);
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
+ camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
+ stage=createWorld(T,scene);resize();
+ const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
+ const [model]=await Promise.all([new GLTFLoader().loadAsync(new URL('./assets/mira.glb',import.meta.url).href),Rapier.init()]);
+ hero=character(model,'#384e5b');mira=character(model,null);guard=character(model,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
+ engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
+ const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}
+ renderer.domElement.addEventListener('pointerup',e=>{if(!active||mode||e.button>0)return;pointer.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(pointer,camera);if(!ray.ray.intersectPlane(floor,hit))return;for(const [id,p] of Object.entries(points)){const test=new T.Vector3(p.x,id==='mira'?1.05:.05,p.z).project(camera);const d=Math.hypot(e.clientX-(test.x*.5+.5)*innerWidth,e.clientY-(-test.y*.5+.5)*innerHeight);if(d<(touch?31:26)){if(Math.hypot(hero.root.position.x-p.x,hero.root.position.z-p.z)<2.15)act(id);else{hover=id;select(p.x,p.z);}return;}}hover=null;select(hit.x,hit.z);});
+ renderer.domElement.addEventListener('wheel',e=>{if(active&&!mode){zoom=T.MathUtils.clamp(zoom+e.deltaY*.0008,.72,1.3);e.preventDefault();}},{passive:false});
+ addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
+ $('routeToggle').onclick=()=>toggleTrail($('routeList').hidden);
+ $('rotate').onclick=()=>angle+=Math.PI/3;$('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');$('mute').onclick=()=>{silent=!silent;if(silent)audio?.suspend();else{makeNoise();audio?.resume();}try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{} $('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');};
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent='3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+}
+boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

@@ -1,0 +1,1 @@
+{"name":"galdurbate","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","test":"node --test tests/*.test.mjs"},"dependencies":{"three":"0.179.1","@dimforge/rapier3d-compat":"0.19.0"},"devDependencies":{"vite":"6.4.6"}}
