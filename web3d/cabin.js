@@ -9,6 +9,7 @@ import {bindCabinLampMaterials,createCabinProps} from './cabin-props.js';
 import {cabinHands,CABIN_HAND_WINDOW,reachWeight} from './cabin-hands.js';
 import {cabinAttention,cabinStep,turnToward,yawDelta,CABIN_PREP} from './cabin-motion.js';
 const $=x=>document.getElementById(x);
+const LAMP_LEVEL=13.2;
 const IDLE='Tahtaya dokun · fener vanasına veya seyir defterine yaklaş';
 export function createCabin(renderer,character,{step:onStep}={}){
  let state=null,isOpen=false,stage=null,waiting=null,mode='',origin=null,navigation=[],intent=null,friend=null,mixer=null,actions={},moving=false,showNote=false,warm=true,serial=0,framing=0,valveFraming=0,props,hands,attention,reach=null,stepMeters=0,stepSide=0,walkSpeed=0,linger=null;
@@ -17,11 +18,11 @@ export function createCabin(renderer,character,{step:onStep}={}){
  const track=new T.Vector3(),aim=new T.Vector3(),closeCam=new T.Vector3(1.31,1.98,-.42),closeAim=new T.Vector3(-.24,1.02,-1.14),valveCam=new T.Vector3(-1.53,1.86,-.38),valveAim=new T.Vector3(-.92,1.17,-1.28),valveUniform={value:1},gripPoint=new T.Vector3(),watch=new T.Vector3();
  let lantern;
  function light(scene){
-  const ambient=new T.HemisphereLight(0xa9bfcc,0x514233,.66);scene.add(ambient);
-  lantern=new T.PointLight(0xffb468,17,9,2);lantern.position.set(-1.49,1.85,-1.37);scene.add(lantern);
-  const spill=new T.DirectionalLight(0xb2cad6,1.24);spill.position.set(3.6,5.3,2.9);spill.castShadow=true;spill.shadow.mapSize.set(1024,1024);spill.shadow.camera.left=-3;spill.shadow.camera.right=3;spill.shadow.camera.top=3;spill.shadow.camera.bottom=-3;spill.shadow.bias=-.00037;spill.shadow.normalBias=.014;scene.add(spill);
-  const cold=new T.PointLight(0x91b5d2,9.4,7,2);cold.position.set(1.59,1.55,.02);scene.add(cold);
-  for(const [x,y,z,w] of [[.55,1.78,-1.76,6.8],[1.47,1.85,-.99,4.6]]){const key=new T.PointLight(0xffa25e,w,5,2);key.position.set(x,y,z);scene.add(key);}
+  const ambient=new T.HemisphereLight(0xa9bfcc,0x514233,.56);scene.add(ambient);
+  lantern=new T.PointLight(0xffb468,LAMP_LEVEL,7.9,2);lantern.position.set(-1.49,1.85,-1.37);scene.add(lantern);
+  const spill=new T.DirectionalLight(0xb2cad6,.97);spill.position.set(3.6,5.3,2.9);spill.castShadow=true;spill.shadow.mapSize.set(1024,1024);spill.shadow.camera.left=-3;spill.shadow.camera.right=3;spill.shadow.camera.top=3;spill.shadow.camera.bottom=-3;spill.shadow.bias=-.00037;spill.shadow.normalBias=.014;scene.add(spill);
+  const cold=new T.PointLight(0x91b5d2,7.7,6.0,2);cold.position.set(1.59,1.55,.02);scene.add(cold);
+  for(const [x,y,z,w] of [[.55,1.78,-1.76,5.1],[1.47,1.85,-.99,3.2]]){const key=new T.PointLight(0xffa25e,w,5,2);key.position.set(x,y,z);scene.add(key);}
  }
  function setMoving(on){
    if(moving===on)return;moving=on;if(!actions.Walk||!actions.Idle)return;
@@ -50,7 +51,7 @@ export function createCabin(renderer,character,{step:onStep}={}){
    if(isOpen)return;const token=++serial;isOpen=true;mode=where;origin=button;showNote=false;warm=true;navigation=[];intent=null;reach=null;stepMeters=0;stepSide=0;walkSpeed=0;linger=null;hands?.restore();attention?.reset();state='loading';framing=0;valveFraming=0;
    if(where==='menu')$('splash').style.visibility='hidden';else $('panel').style.visibility='hidden';
    $('cabin').hidden=false;say('Vapurun kamarası hazırlanıyor…');sync();$('cabinExit').focus({preventScroll:true});
-   try{await load();if(!isOpen||serial!==token)return;state='ready';friend.position.set(...entry);friend.rotation.y=Math.PI;setMoving(false);lantern.intensity=17;valveUniform.value=1;props.reset();say(IDLE);sync();}
+   try{await load();if(!isOpen||serial!==token)return;state='ready';friend.position.set(...entry);friend.rotation.y=Math.PI;setMoving(false);lantern.intensity=LAMP_LEVEL;valveUniform.value=1;props.reset();say(IDLE);sync();}
    catch(err){if(isOpen&&serial===token){state='error';say('Kamara modeli açılmadı; kapatıp güverteye dön.');sync();}}
  }
  function close(){
@@ -120,8 +121,8 @@ export function createCabin(renderer,character,{step:onStep}={}){
     linger.time-=dt;if(linger.time<=0)linger=null;
    }
    if(motion)attention.update(gaze,gain,dt);else attention.reset();
-   lantern.intensity=motion?follow(lantern.intensity,warm?17:0,dt,7):warm?17:0;
-   valveUniform.value=lantern.intensity/17;props.update(dt,showNote,warm,motion);
+   lantern.intensity=motion?follow(lantern.intensity,warm?LAMP_LEVEL:0,dt,7):warm?LAMP_LEVEL:0;
+   valveUniform.value=lantern.intensity/LAMP_LEVEL;props.update(dt,showNote,warm,motion);
    if(reach&&motion)hands.update(props.grip(reach.id,gripPoint),reachWeight(reach.t),reach.id);
    framing=motion?follow(framing,showNote||reach?.id==='diary'?1:0,dt,10):0;
    valveFraming=motion?follow(valveFraming,reach?.id==='valve'?1:0,dt,11):0;

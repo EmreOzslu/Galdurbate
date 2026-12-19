@@ -13,6 +13,7 @@ import {playerFeet} from './player-feet.js';
 import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
 import {prepareWeight,beforeWeight,applyWeight} from './human-weight.js';
 import {harborIdle} from './harbor-sway.mjs';
+import {gateCards,ferryMemory,closingCards,battleCards,tacticalSlots} from './decision-layer.mjs';
 const pace=startMotion();
 import Rapier from '@dimforge/rapier3d-compat';
 import {createWorld} from './world.js';
@@ -23,11 +24,12 @@ const touch=matchMedia('(pointer:coarse)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPreview=/^\/prova(?:\/|$)/.test(location.pathname);
 const motionPreview=/^\/prova\/hareket(?:\/|$)/.test(location.pathname);
-const key=motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const decisionPreview=/^\/prova\/yuz(?:\/|$)/.test(location.pathname);
+const key=decisionPreview?'veyr-web3d-yuz-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,moveSpeed=0,strideWeight=0,course=0,feet,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,moveSpeed=0,strideWeight=0,course=0,feet,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin,turnBoard;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
@@ -37,26 +39,67 @@ function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTim
 function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
 function toggleTrail(on){$('routeList').hidden=!on;$('routeToggle').setAttribute('aria-expanded',String(on));}
 function film(on){document.body.classList.toggle('cinematic',on);$('filmBars').hidden=!on;}
-function dialog(name,title,line,choices,id){if(id!==mode){dialogStart=tick;lastSceneShot=-1;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
-function close(){film(false);mode=null;$('panel').hidden=true;$('trail').hidden=!active;}
+function dialog(name,title,line,choices,id,context=null){if(id!==mode){dialogStart=tick;lastSceneShot=-1;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;
+ const contextEl=$('decision-context');contextEl.hidden=!context;contextEl.replaceChildren();
+ if(context){for(const item of context){const span=document.createElement('span');span.textContent=item;contextEl.append(span);}}
+ $('choices').replaceChildren();$('panel').dataset.mode=id;
+ for(const [index,[label,fn,disabled,meta]] of choices.entries()){
+  const b=document.createElement('button');b.disabled=Boolean(disabled);b.addEventListener('click',fn);
+  if(meta){
+   b.className='intent-card';b.setAttribute('aria-label',label);
+   const title=document.createElement('strong');title.textContent=label;
+   const flag=document.createElement('small');flag.textContent=meta.kind;
+   const desc=document.createElement('span');desc.textContent=meta.hint;desc.id='decision-hint-'+index;
+   b.setAttribute('aria-describedby',desc.id);b.append(flag,title,desc);
+  }else b.textContent=label;
+  $('choices').append(b);
+ }
+ const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
+function close(){film(false);if(turnBoard)turnBoard.visible=false;mode=null;$('panel').hidden=true;$('trail').hidden=!active;}
 function act(id){
  if(id==='mira'&&state.outcome){say('Mira kampa geçti.');return;}
  if(id==='mira')return dialog('Mira · iskele bekçisi','Dönen gemi','Karantina diyorlar. Ama vapur üç gündür görünen hiçbir kıyıya uğramadı. Listede kendi adımı gördüm.',[['“Mührü ve listeyi bulurum.”',()=>{state.met=true;save();close();}]],id);
  if(id==='manifest'){state.manifest=true;save();tone(285);return dialog('Kamış deposu','Eksik yolcu listesi','Listede on sekiz kişi var. Vapurun dönüş sayfasında aynı adlar bu kez “rızası alındı” diye işaretlenmiş.',[['Listeyi sakla',close]],id);}
  if(id==='seal'){state.seal=true;save();tone(285);return dialog('Tuz pazarı','Soğuk pirinç','Karantina mühründeki kırlangıç ters basılmış. Mira’nın işaretinden farklı; resmi mühür değil.',[['Mührü sakla',close]],id);}
  if(id==='set'){if(!state.met){say('Önce iskelede Mira ile konuş.');return;}if(state.route){say('Vapur iskelesinden ilerle.');return;}
- return dialog('Set kapısı','Vapura nasıl gireceksin?','Sahte kararın yazılı kanıtı varsa muhafızı vazgeçirebilirsin. Vanayı açarsan vapur yana oturur ama pazar sular altında kalır.',[['Kanıtı göster',()=>pick('kanıt'),!(state.manifest&&state.seal)],['Vanayı aç',()=>{if(pick('vana'))spill();}],['Bakım kanalına gir',()=>pick('kanal')],['Muhafızla yüzleş',()=>{state.battle=battleStart();updateBattle();}],['Geri dön',close]],id);}
+ const action={'kanıt':()=>pick('kanıt'),vana:()=>{if(pick('vana'))spill();},kanal:()=>pick('kanal'),'çatışma':()=>{state.battle=battleStart();placeBattle();updateBattle();}};
+ const cards=gateCards(state).map(m=>[m.label,action[m.key],m.blocked,m]);cards.push(['Geri dön',close]);
+ return dialog('Set kapısı','Vapura nasıl gireceksin?','Muhafız yolu kapatmış. Aradaki aletler ve bulduğun belgeler nasıl yaklaşabileceğini belirliyor.',cards,id,
+  [state.manifest?'Liste sende':'Liste eksik',state.seal?'Mühür sende':'Mühür eksik']);
+ }
+
  if(id==='ferry'){if(!resolve(state)){say(state.outcome?'Kamp seni bekliyor.':'Önce set kapısında bir yol seç.');return;}
- save();mira.root.position.set(-2,0,-8);tone(110,.14,.5);return dialog('Kayıp Vapur','İsimlerin bedeli',state.route==='vana'?'Vapur yana vurdu. Yolcular çıktı ama pazarın alt sokağı su altında. Listede hâlâ isimler var.':state.route==='kanıt'?'Mühür kırıldı. Yolcular sırayla güverteden indi; kimse Çan’a bir isim vermek zorunda kalmadı.':'Vapurun alt güvertesine ulaştın. Bazı yolcular burada. Çan defteri dolu, imza sayfası ise kazınmış.',[['Kamarayı incele',()=>void cabin.open('ferry',$('choices').querySelector('button'))],['Kampa dön',close]],id);}
+ save();mira.root.position.set(-2,0,-8);tone(110,.14,.5);return dialog('Kayıp Vapur','İsimlerin bedeli',state.route==='vana'?'Vapur yana vurdu. Yolcular çıktı ama pazarın alt sokağı su altında. Listede hâlâ isimler var.':state.route==='kanıt'?'Mühür kırıldı. Yolcular sırayla güverteden indi; kimse Çan’a bir isim vermek zorunda kalmadı.':'Vapurun alt güvertesine ulaştın. Bazı yolcular burada. Çan defteri dolu, imza sayfası ise kazınmış.',[['Kamarayı incele',()=>void cabin.open('ferry',$('choices').querySelector('button'))],['Kampa dön',close]],id,ferryMemory(state.route));}
  if(id==='camp'){if(!state.outcome){say('Mira seni vapurdan sonra kampta bekliyor.');return;}if(state.epilogue){return dialog('Gün doğumu','Veyr’de bir gece',state.choice==='koru'?'Yolcuların adlarını açıklamadın. Sabah meydanda gerçek hikâyeyi bilen yalnızca birkaç kişi vardı.':'Defteri meydanda okudun. Aileler gerçeği öğrendi; isimleri taşıyanlar artık gizlenemeyecek.',[['Dünyaya dön',close]],id);}
- return dialog('Mira · kamp','Bir liste, iki bedel',state.route==='vana'?'Pazarcılar bu gece dükkânlarını kaybetti. Onlara borçluyuz. Ama vapurun listesi hâlâ bizim elimizde.':'Bu defterle yaptıklarını herkese gösterebiliriz. Ama adları okursak kurtardığımız insanları yeniden hedefe koyabiliriz.',[['Yolcuların adlarını koru',()=>{reserveEnding(state,'koru');save();act(id);}],['Defteri meydanda oku',()=>{reserveEnding(state,'yayımla');save();act(id);}],['Düşünmek istiyorum',close]],id);}
+ const endings=closingCards.map(([choice,label,kind,hint])=>[label,()=>{reserveEnding(state,choice);save();act(id);},false,{kind,hint}]);
+ endings.push(['Düşünmek istiyorum',close]);
+ return dialog('Mira · kamp','Bir liste, iki bedel',state.route==='vana'?'Pazarcılar bu gece dükkânlarını kaybetti. Onlara borçluyuz. Ama vapurun listesi hâlâ bizim elimizde.':'Bu defterle yaptıklarını herkese gösterebiliriz. Ama adları okursak kurtardığımız insanları yeniden hedefe koyabiliriz.',endings,id,ferryMemory(state.route));}
+
 }
 function pick(method){if(!route(state,method))return false;save();close();tone(method==='vana'?88:195,.1,.5);say(method==='vana'?'Vana açıldı · alt pazar yükselen su altında':method==='kanal'?'Bakım kapısı açık · güverteye geç':'Vapur yolu açıldı');return true;}
-function updateBattle(){
- const b=state.battle;if(b.done){setClip(guard,b.win?'Gesture':'Idle');if(b.win){pick('çatışma');setClip(hero,'Idle');}else{state.battle=null;close();say('Geri çekildin. Diğer yollar açık.');}return;}
- dialog('Taktik sıra · set','Kıyı muhafızı',`Can ${b.hp}/5 · Muhafız ${b.enemy}/3 · Yakınlık ${b.guard-b.hero} adım. İki adım ilerleyip işaret kolunu çekersen dövüşmeden geçebilirsin.`,[['İlerle',()=>turn('move'),b.guard-b.hero<=1],['Vur',()=>turn('attack'),b.guard-b.hero!==1],['Savun',()=>turn('block')],['Kolu çek',()=>turn('lever'),b.hero<2],['Geri çekil',()=>turn('retreat')]],'battle');
+function placeBattle(){
+ const b=state.battle;if(!b||b.done)return;
+ const p=battlePoint(b.hero,b.guard);
+ hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);
+ hero.root.rotation.y=Math.PI/2;guard.root.rotation.y=-Math.PI/2;
+ turnBoard.visible=true;
+ tacticalSlots(b).forEach(({i,hero:h,guard:g,lever})=>{
+  turnBoard.children[i].material.color.setHex(h?0xa4c3a1:g?0xd1715e:lever?0xdab778:0x668583);
+  turnBoard.children[i].material.opacity=(h||g||lever) ? .84 : .32;
+ });
 }
-function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
+function updateBattle(){
+ const b=state.battle;if(b.done){turnBoard.visible=false;setClip(guard,'Idle');if(b.win){pick('çatışma');setClip(hero,'Idle');}else{state.battle=null;close();say('Geri çekildin. Diğer yollar açık.');}return;}
+ placeBattle();
+ const cards=battleCards(b).map(m=>[m.label,()=>turn(m.key),m.blocked,m]);
+ const status=['İzci '+b.hp+'/5','Muhafız '+b.enemy+'/3','Mesafe '+(b.guard-b.hero)+' adım',b.riposte?'Karşılık hazır':b.hero>=2?'Kol erişilebilir':'Kola ilerle'];
+ dialog('Taktik sıra · set','Kıyı muhafızı','İşaret kolunu çekerek bu karşılaşmayı yere kimse düşmeden bitirebilirsin.',cards,'battle',status);
+}
+function turn(a){
+ if(!battleStep(state.battle,a))return;
+ tone(a==='attack'?91:148,.15);
+ setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();
+}
 function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}if(old&&old!==action)old.fadeOut(.14);action.reset().fadeIn(.14).play();char.current=name;}
 function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(role==='izci'&&!reduced?harborIdle(a):a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null,cloth:role?prepareCloth(m,role):null,human:role?prepareWeight(m,role):null};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
@@ -146,9 +189,14 @@ async function boot(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
+ turnBoard=new T.Group();turnBoard.visible=false;
+ const turnTile=new T.RingGeometry(.235,.270,32);
+ for(let i=0;i<5;i++){const m=new T.Mesh(turnTile,new T.MeshBasicMaterial({color:0x668583,transparent:true,depthWrite:false,opacity:.35}));
+  m.rotation.x=-Math.PI/2;m.position.set(7+i*.65,.065,.55);turnBoard.add(m);}
+ scene.add(turnBoard);
  portraitLight=new T.PointLight(0xffdfbd,0,5,2);faceFill=new T.PointLight(0x9cbdc9,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
- const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-atlas.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
+ const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-sculpt.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
  hero=character(player,null,'izci');mira=character(model,null,'mira');guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10));
  contacts=[hero.root.position,mira.root.position,guard.root.position];
@@ -164,6 +212,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adımın Ağırlığı · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Kararın Bedeli · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

@@ -25,3 +25,15 @@
 #cabin button{pointer-events:auto;min-height:44px;background:#17272be5;color:#f3e1bf}#cabin .atlas-top{width:100%;margin:0}
 #cabinStatus{font-size:.8rem;color:#efcf9c;margin-bottom:.45rem}#cabinNoteText{margin:.52rem 0 .12rem;font-size:.84rem;color:#e7d9bf}
 @media(max-height:480px){.veil #cabinStart{display:inline-block}}
+
+/* Decision intent stays on the current panel; no extra window or route step. */
+#decision-context:not([hidden]){display:flex;flex-wrap:wrap;gap:.33rem;margin:.42rem 0 .48rem}
+#decision-context span{padding:.26rem .45rem;border:1px solid #686554a8;border-radius:4px;color:#f1dfb8;font-size:.74rem;line-height:1.35;background:#171e21}
+#panel[data-mode="set"] #choices,#panel[data-mode="battle"] #choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#choices button.intent-card{display:grid;gap:.19rem;align-content:start;height:auto;min-height:48px;padding:.47rem .57rem;border-left:2px solid #c8a46c;text-align:left;min-width:0;overflow-wrap:anywhere}
+#choices .intent-card small{font-size:.65rem;line-height:1.18;color:#d7ba85;letter-spacing:.055em}
+#choices .intent-card strong{font-size:.84rem;line-height:1.24;color:#f1e6cb}
+#choices .intent-card span{font-size:.73rem;line-height:1.21;color:#d2dcda}
+#choices .intent-card:disabled{opacity:.67;cursor:default;border-left-color:#8f8772}
+@media (max-height:540px){#choices button.intent-card{padding:.39rem .49rem}#decision-context:not([hidden]){margin:.25rem 0}}
+@media (max-width:355px){#panel[data-mode="set"] #choices,#panel[data-mode="battle"] #choices{grid-template-columns:1fr}}

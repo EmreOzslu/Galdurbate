@@ -4,7 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {splitView,cameraPose,clipForMode} from './compare.mjs';
 const $=id=>document.getElementById(id),cache=new Map(),loader=new GLTFLoader();
 const assets={
- mira:[new URL('./assets/mira.glb',import.meta.url).href,new URL('./assets/mira-atlas.glb',import.meta.url).href],
+ mira:[new URL('./assets/mira-atlas.glb',import.meta.url).href,new URL('./assets/mira-sculpt.glb',import.meta.url).href],
  izci:[new URL('./assets/player.glb',import.meta.url).href,new URL('./assets/izci-human.glb',import.meta.url).href],
 };
 export function createComparison(renderer){
@@ -25,6 +25,9 @@ export function createComparison(renderer){
   if(!assets[who])return;figure=who;const id=++request;
   document.querySelectorAll('[data-compare-person]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.comparePerson===figure)));
   $('compareStatus').textContent='İki kaynak ağ yükleniyor…';
+ const labels=document.querySelectorAll('.compare-labels span');
+ [labels[0].textContent,labels[1].textContent]=who==='mira'?['Önce · Mevcut Mira','Sonra · Yeni Mira']:['Önce · İlk İzci','Sonra · Mevcut İzci'];
+
   let models;
   try{models=await Promise.all(assets[who].map(url=>{if(!cache.has(url))cache.set(url,loader.loadAsync(url).catch(e=>{cache.delete(url);throw e;}));return cache.get(url);}));}
   catch(e){if(request===id)$('compareStatus').textContent='Karakter ağı yüklenemedi. Oyun çalışmaya devam ediyor.';return;}

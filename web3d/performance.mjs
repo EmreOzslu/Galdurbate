@@ -41,33 +41,52 @@ export function blinkDelta(x,y,z,k,part){
  // flash of hovering pupils when the textured lids meet.
  return [0,-dy*.96,-.007];
 }
+// Additive accents on the actual skinned face, not a second idle clip.
+// One morph per region, kept off the eyelid band and the neutral pose.
+export function miraActingAt(t){
+ t=age(t);
+ return {brow:.61*pulse(t,3.85,1.4)+.82*pulse(t,19.4,2.25),
+  mouth:.52*pulse(t,8.35,1.5)-.67*pulse(t,16.9,1.85)-.22*pulse(t,20.55,1.35)};
+}
+function miraActingDelta(x,y,z){
+ const ax=Math.abs(x);
+ const front=smooth((z-.059)/.040);
+ const brow=front*smooth(1-Math.abs(ax-.025)/.026)*smooth(1-Math.abs(y-1.690)/.012);
+ const mouth=front*smooth(1-Math.abs(ax-.022)/.018)*smooth(1-Math.abs(y-1.610)/.017);
+ return [[0,.0042*brow,.0008*brow],[Math.sign(x)*.0012*mouth,.0032*mouth,.0013*mouth]];
+}
 export function prepareFace(root,role){
  const k=variants[role];if(!k)return null;
  const head=root.getObjectByName('Head');
  if(!head)return null;
- const eyes=[];
+ const eyes=[],accents=[];
  root.traverse(o=>{
   if(!o.isSkinnedMesh||!o.material?.name)return;
   const n=o.material.name;
   const part=contains(n,'skin')?'skin':contains(n,'sclera')||contains(n,'iris')||contains(n,'pupil')||contains(n,'hazel')||contains(n,'limbus')||contains(n,'brown ring')||contains(n,'ink')?'eye':null;
   if(!part||o.geometry.morphAttributes.position?.length)return;
   const p=o.geometry.attributes.position,close=new Float32Array(p.count*3),gaze=new Float32Array(p.count*3);
-  let count=0, pupils=!(part==='skin'||contains(n,'sclera'));
+  const acting=role==='mira'&&part==='skin';
+  const brow=acting?new Float32Array(p.count*3):null,mouth=acting?new Float32Array(p.count*3):null;
+  let count=0, accentsCount=0, pupils=!(part==='skin'||contains(n,'sclera'));
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
    const d=blinkDelta(x,y,z,k,part);
+   if(acting){const [b,m]=miraActingDelta(x,y,z);brow.set(b,i*3);mouth.set(m,i*3);if(b[1]||m[1])accentsCount++;}
    if(d[0]||d[1]||d[2]){
     close.set(d,i*3);if(pupils)gaze[i*3]=.0036;count++;
    }
   }
-  if(!count)return;
+  if(!count&&!accentsCount)return;
   o.geometry=o.geometry.clone();
   o.geometry.morphTargetsRelative=true;
   o.geometry.morphAttributes.position=[new BufferAttribute(close,3),new BufferAttribute(gaze,3)];
+  if(accentsCount)o.geometry.morphAttributes.position.push(new BufferAttribute(brow,3),new BufferAttribute(mouth,3));
   o.updateMorphTargets();
+  if(accentsCount)accents.push(o.morphTargetInfluences);
   eyes.push(o.morphTargetInfluences);
  });
- return {head,eyes,saved:null,base:new Quaternion(),yaw:0,pitch:0,tilt:0,
+ return {head,eyes,accents,saved:null,base:new Quaternion(),yaw:0,pitch:0,tilt:0,
   selfPos:new Vector3(),otherPos:new Vector3(),relative:new Vector3(),temp:new Quaternion()};
 }
 export function beforeFaceMixer(face){
@@ -96,6 +115,10 @@ export function applyFace(face,self,partner,dt,t,role,view,reduce){
  face.head.quaternion.multiply(face.temp.setFromAxisAngle(Y,face.yaw));
  face.head.quaternion.multiply(face.temp.setFromAxisAngle(X,face.pitch));
  face.head.quaternion.multiply(face.temp.setFromAxisAngle(Z,face.tilt));
+ if(face.accents.length){
+  const a=on?miraActingAt(t):null;
+  for(const v of face.accents){v[2]=a?.brow??0;v[3]=a?.mouth??0;}
+ }
  for(const v of face.eyes){v[0]=p.blink;v[1]=maxMin(face.yaw*4+p.away*2,-1,1)*(1-p.blink);}
 }
 
