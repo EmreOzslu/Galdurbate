@@ -4,8 +4,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {splitView,cameraPose,clipForMode} from './compare.mjs';
 const $=id=>document.getElementById(id),cache=new Map(),loader=new GLTFLoader();
 const assets={
- mira:[new URL('./assets/mira.glb',import.meta.url).href,new URL('./assets/mira-atlas.glb',import.meta.url).href],
- izci:[new URL('./assets/player.glb',import.meta.url).href,new URL('./assets/izci-human.glb',import.meta.url).href],
+ mira:[new URL('./assets/mira-atlas.glb',import.meta.url).href,new URL('./assets/mira-veyrliman.glb',import.meta.url).href],
+ izci:[new URL('./assets/izci-human.glb',import.meta.url).href,new URL('./assets/izci-form.glb',import.meta.url).href],
 };
 export function createComparison(renderer){
  let active=false,dialogOwner=null,mode='face',figure='mira',pair=[],yaw=0,request=0;

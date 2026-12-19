@@ -60,7 +60,10 @@ export function makeRestClips(root,{staticBreath=false}={}){
    rotate('CollarL',V(0,0,1),-.032+roll*.17);rotate('CollarR',V(0,0,1),.032+roll*.17);
    aim('UpperArmL','ForearmL',V(l,-1,lz));aim('UpperArmR','ForearmR',V(-r,-1,rz));
    aim('ForearmL','HandL',V(.045-el*.28,-1,el));aim('ForearmR','HandR',V(-.045+er*.28,-1,er));
-   // Hands inherit forearm motion; no abrupt wrist bend is used.
+   // Final glove crease follows the forearm, but individual poses also get
+   // their own small wrist flex rather than identical rigid wrists.
+   rotate('HandL',V(1,0,0),.055+el*.145);rotate('HandR',V(1,0,0),.055+er*.145);
+   rotate('HandL',V(0,0,1),-.035-l*.18);rotate('HandR',V(0,0,1),.035+r*.18);
    const base=bones.map(b=>b.quaternion.clone());
    if(!staticBreath)rotate('Chest',V(1,0,0),-.016);
    const middle=bones.map(b=>b.quaternion.clone());
