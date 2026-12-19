@@ -97,7 +97,7 @@ function character(copy,tint,role){
  const rest=newRestSchedule(role),restActions=makeRestClips(m,{staticBreath:reduced}).map(c=>mixer.clipAction(c));
  scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
   const b=m.getObjectByName(n);return b?.parent?[{b,amount,family,saved:new T.Quaternion(),applied:false}]:[];
- });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m),portrait:preparePortrait(m)};setClip(c,'Idle');return c;}
+ });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m),portrait:preparePortrait(m,role==='mira'?{lidTravel:.0145}:{})};setClip(c,'Idle');return c;}
 function spill(){physics.spill();}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
@@ -195,7 +195,12 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
  else if(turnStep){feet?.pivot(turnStep);footPhase='pivot';strideDistance=0;strideWeight=0;}
  else if(target&&!mode){
-  if(strideWeight>.012){feet?.update(strideDistance,strideWeight,course,true);footPhase='walk';}
+  if(strideWeight>.012){
+   // World contact only at the very end of a route; the capture clock is unchanged.
+   const slowArrival=walkData&&!remaining.length&&strideDistance>.08
+    ?smooth((.96-strideWeight)/.14)*smooth((.32-Math.hypot(target.x-hp.x,target.z-hp.z))/.25):0;
+   feet?.update(strideDistance,strideWeight,course,true,slowArrival);footPhase='walk';
+  }
  }
  else{
   if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';

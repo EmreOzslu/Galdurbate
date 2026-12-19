@@ -21,13 +21,13 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  const pos=new T.Vector3(),hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),end=new T.Vector3(),
   axis=new T.Vector3(),bend=new T.Vector3(),dir=new T.Vector3(),forward=new T.Vector3(),directionA=new T.Vector3(),directionB=new T.Vector3();
  const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),footWorld=new T.Quaternion();
- let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0;
+ let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0,lastContactReserve=0;
  function restore(){
   if(!applied)return;
   hips.position.copy(hipBase);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>b.quaternion.copy(f.base[i]));
   applied=false;
  }
- function reset(){restore();initialized=false;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;f.yaw=null;f.restYaw=null;}}
+ function reset(){restore();initialized=false;lastContactReserve=0;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;f.yaw=null;f.restYaw=null;}}
  function land(out,yaw,i,d){
   const p=landing(pos,yaw,i,d), centerX=pos.x+Math.sin(yaw)*d,centerZ=pos.z+Math.cos(yaw)*d;
   for(const reach of [1,.7,.35,0]){
@@ -47,13 +47,15 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   rot.copy(parentQ).multiply(deltaQ).multiply(boneQ);
   b.quaternion.slerp(rot,weight);b.updateWorldMatrix(false,true);
  }
- function update(distance,weight,yaw,stepSound=true){
+ function update(distance,weight,yaw,stepSound=true,contactReserve=0){
   if(weight<.001)return null;
   if(pivoting){pivoting=null;initialized=false;}
   if(resting){resting=null;initialized=false;}
   capture(yaw);
   // Reserve some knee bend for the deck transition instead of snapping the hips to each foot.
-  hips.position.y-=.042*weight;actor.updateMatrixWorld(true);
+  const reserve=human?contactReserve:0;
+  const contactWeight=weight+(1-weight)*reserve;
+  hips.position.y-=.042*contactWeight;actor.updateMatrixWorld(true);
   const sharp=initialized&&Math.cos(yaw-previousYaw)<.34;
   previousYaw=yaw;
   for(let i=0;i<feet.length;i++){
@@ -80,7 +82,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
    f.cycle=t.cycle;f.stance=t.stance;f.swing=t.swing;f.desired.copy(end);
    f.yaw=null;f.slope=f.stance?groundSlope(groundY,end.x,end.z,yaw):0;
   }
-  solve(weight,weight);lastWalkWeight=weight;lastHipDrop=hipBase.y-hips.position.y;
+  solve(weight,contactWeight,reserve);lastContactReserve=reserve;lastWalkWeight=weight;lastHipDrop=hipBase.y-hips.position.y;
   initialized=true;
   return feet;
  }
@@ -89,7 +91,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   forward.set(Math.sin(yaw),0,Math.cos(yaw));
   hipBase.copy(hips.position);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>f.base[i].copy(b.quaternion));
  }
- function solve(weight,extraWeight){
+ function solve(weight,extraWeight,reserve=0){
   let extraDrop=0,downstep=0;
   for(const f of feet)if(f.stance||resting||pivoting){
    f.upper.getWorldPosition(hip);const end=f.desired;
@@ -115,7 +117,10 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
    }
    const articulation=human&&!resting&&!pivoting&&!f.stance?1-.18*Math.sin(Math.PI*(f.swing??0)):1;
    const plantWeight=f.stance&&weight>.8?Math.min(1,weight+(weight-.8)*.7):weight;
-   const solveWeight=plantWeight*articulation;
+   const captureWeight=plantWeight*articulation;
+   // The late floor correction applies to the following boot as well as the
+   // planted one. The original raised swing target is still the destination.
+   const solveWeight=captureWeight+(1-captureWeight)*reserve;
    dir.copy(hip).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,f.a*f.a-along*along)));
    end.copy(hip).addScaledVector(axis,length);
    aimBone(f.upper,hip,knee,dir,solveWeight);
@@ -174,7 +179,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   if(plan.settled&&!pivoting.landed){
    pivoting.landed=true;const f=feet[plan.swing];onStep?.(f.restTo.x,f.restTo.z,plan.swing);
   }
-  initialized=true;lastWalkWeight=1;lastHipDrop=hipBase.y-hips.position.y;
+  initialized=true;lastWalkWeight=1;lastContactReserve=0;lastHipDrop=hipBase.y-hips.position.y;
   return feet;
  }
  function settle(dt,yaw,{reduced=false}={}){
@@ -184,7 +189,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   if(resting&&Math.hypot(pos.x-restCenter.x,pos.z-restCenter.z)>.22){reset();return null;}
   const pivot=resting&&needsRepivot(yaw,resting.yaw);
   if(!resting||pivot){
-   resting={time:0,yaw,drop:pivot?.041:lastHipDrop,fromWeight:pivot?1:lastWalkWeight};restCenter.copy(pos);
+   resting={time:0,yaw,drop:pivot?.041:lastHipDrop,fromWeight:pivot?1:lastWalkWeight,reserve:pivot?0:lastContactReserve};restCenter.copy(pos);
    for(let i=0;i<feet.length;i++){
     const f=feet[i],from=f.frameFoot, safe=Math.hypot(from.x-pos.x,from.z-pos.z)<SETTLE_LIMIT;
     const y=groundY(from.x,from.z);
@@ -200,12 +205,18 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   hips.position.y-=resting.drop+(.041-resting.drop)*progress;actor.updateMatrixWorld(true);
   for(const f of feet){
    f.desired.fromArray(settlingFrame(f.restFrom,f.restTo,resting.time,{swing:f.restSwing,reduced}));
+   if(resting.reserve>0&&f.restSwing){
+    // One low-speed recovery step can cross a change of grade. A line
+    // between the measured and target ankles must not cut under that floor.
+    const floor=groundY(f.desired.x,f.desired.z);
+    if(Number.isFinite(floor))f.desired.y=Math.max(f.desired.y,floor+ANKLE);
+   }
    f.stance=!f.restSwing||progress>=.999;
    if(f.restYaw!=null&&f.restSwing)f.yaw=f.restYaw+shortAngle(f.goalYaw-f.restYaw)*progress;
    if(f.stance){f.anchor.copy(f.restTo);f.slope=groundSlope(groundY,f.desired.x,f.desired.z,yaw);}
   }
   const strength=resting.fromWeight+(1-resting.fromWeight)*progress;
-  solve(strength,strength);return feet;
+  solve(strength,strength+(1-strength)*resting.reserve,resting.reserve);return feet;
  }
  return {restore,reset,update,settle,pivot,support(){return !initialized||feet[0].stance===feet[1].stance?null:feet[0].stance?0:1;},sample(){
   return feet.map(f=>({stance:f.stance, planted:f.anchor.toArray(), foot:f.foot.getWorldPosition(f.actual).toArray(),

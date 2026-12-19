@@ -1,0 +1,652 @@
+{
+  "schema": 1,
+  "sha256": "0ab5133b222f78175540ce562feb521b4824bed3730d01ebf2c4871a5a7bccfe",
+  "thresholds": {
+    "minAreaRatio": 0.2,
+    "foldCos": -0.18,
+    "weldEpsM": 0.00003,
+    "weldSlackM": 0.001
+  },
+  "samples": {
+    "neutral": {
+      "clip": null,
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.999998323725915,
+          "minimumOrientation": 0.9999999999968013,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999972484647928,
+          "minimumOrientation": 0.999999996266418,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999686078767329,
+          "minimumOrientation": 0.9999999994676155,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999999188151024,
+          "minimumOrientation": 0.9999999999999994,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.99999994052385,
+          "minimumOrientation": 0.999999999997597,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999782280259878,
+          "minimumOrientation": 0.9999999981600336,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999964,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999785105657839,
+          "minimumOrientation": 0.9999999987212278,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    },
+    "open": {
+      "clip": "Gesture",
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999976776857245,
+          "minimumOrientation": 0.9999999999898781,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999478773429398,
+          "minimumOrientation": 0.9999999965275537,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999682507941754,
+          "minimumOrientation": 0.9999999994992252,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999983,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.999999999972498,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.6968519165980888,
+          "minimumOrientation": 0.9754493991376756,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999964,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9833416125167918,
+          "minimumOrientation": 0.9997319640446005,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    },
+    "grip": {
+      "clip": "Gesture",
+      "grip": 0.82,
+      "isSyntheticGripTest": true,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999976776857245,
+          "minimumOrientation": 0.9999999999898781,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999478773429398,
+          "minimumOrientation": 0.9999999965275537,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999682507941754,
+          "minimumOrientation": 0.9999999994992252,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999983,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.999999999972498,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 12,
+          "inverted": 4,
+          "minArea": 0.04687342960307642,
+          "minimumOrientation": -0.9939930540280257,
+          "examples": [
+            {
+              "triangle": 370,
+              "ratio": 0.2331,
+              "cos": -0.24442
+            },
+            {
+              "triangle": 371,
+              "ratio": 0.05412,
+              "cos": 0.31434
+            },
+            {
+              "triangle": 382,
+              "ratio": 0.16303,
+              "cos": 0.87321
+            },
+            {
+              "triangle": 405,
+              "ratio": 0.16861,
+              "cos": 0.86292
+            },
+            {
+              "triangle": 411,
+              "ratio": 0.25263,
+              "cos": -0.5598
+            },
+            {
+              "triangle": 416,
+              "ratio": 0.04687,
+              "cos": -0.85941
+            },
+            {
+              "triangle": 442,
+              "ratio": 0.16507,
+              "cos": 0.17522
+            },
+            {
+              "triangle": 690,
+              "ratio": 0.1766,
+              "cos": -0.07131
+            }
+          ]
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999964,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.8668369957241607,
+          "minimumOrientation": 0.9901640169545618,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    },
+    "talk": {
+      "clip": "Talk",
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.99999650920361,
+          "minimumOrientation": 0.9999999999959827,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999858984329413,
+          "minimumOrientation": 0.9999999960289216,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999667647624253,
+          "minimumOrientation": 0.999999999435225,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999983,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999990732748116,
+          "minimumOrientation": 0.9999999999908284,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.6186669253787783,
+          "minimumOrientation": 0.9700668688136367,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999964,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9814274868808083,
+          "minimumOrientation": 0.9996582648541448,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    },
+    "blink": {
+      "clip": "Talk",
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.99999650920361,
+          "minimumOrientation": 0.9999999999959827,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999858984329413,
+          "minimumOrientation": 0.9999999960289216,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999667647624253,
+          "minimumOrientation": 0.999999999435225,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999983,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999990732748116,
+          "minimumOrientation": 0.9999999999908284,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.6186669253787783,
+          "minimumOrientation": 0.9700668688136367,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999964,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9814274868808083,
+          "minimumOrientation": 0.9996582648541448,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": {
+        "lidsResolved": 2,
+        "skinVerticesMoved": 300,
+        "maxMotionMm": 4.462
+      }
+    },
+    "walkA": {
+      "clip": "Walk",
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9635210941355383,
+          "minimumOrientation": 0.9994182020003739,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999677713214618,
+          "minimumOrientation": 0.9999999966606803,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999674143745828,
+          "minimumOrientation": 0.9999999994707045,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999984,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999992999193519,
+          "minimumOrientation": 0.9999999999905489,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.5578625854906434,
+          "minimumOrientation": 0.9534948774270371,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999963,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9796795264741787,
+          "minimumOrientation": 0.9995818218739079,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    },
+    "walkB": {
+      "clip": "Walk",
+      "grip": 0,
+      "isSyntheticGripTest": false,
+      "triangles": {
+        "Petrol palm-waxed canvas": {
+          "seen": 140,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9876031332520069,
+          "minimumOrientation": 0.99915050900087,
+          "examples": []
+        },
+        "Petrol weave backing": {
+          "seen": 152,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999757403829153,
+          "minimumOrientation": 0.9999999960243122,
+          "examples": []
+        },
+        "Deep teal woven seam": {
+          "seen": 1040,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999651148969225,
+          "minimumOrientation": 0.9999999993767189,
+          "examples": []
+        },
+        "Trousers — peat": {
+          "seen": 1,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999984,
+          "examples": []
+        },
+        "Burnished brass": {
+          "seen": 200,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9999988266694885,
+          "minimumOrientation": 0.9999999999880806,
+          "examples": []
+        },
+        "Belt — cordovan": {
+          "seen": 1442,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.6924180355300635,
+          "minimumOrientation": 0.9704789617928576,
+          "examples": []
+        },
+        "Boots — earthy leather": {
+          "seen": 12,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 1,
+          "minimumOrientation": 0.9999999999999962,
+          "examples": []
+        },
+        "Blackened welt": {
+          "seen": 160,
+          "areaBelow": 0,
+          "inverted": 0,
+          "minArea": 0.9876344019708709,
+          "minimumOrientation": 0.9998672426032603,
+          "examples": []
+        }
+      },
+      "weldPairs": 193,
+      "largestWeldOffsetMm": 0.013,
+      "weldAbove1Mm": 0,
+      "seam": {
+        "L": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        },
+        "R": {
+          "matched": 74,
+          "openSlackP95Mm": 0
+        }
+      },
+      "blinkGeometry": null
+    }
+  }
+}

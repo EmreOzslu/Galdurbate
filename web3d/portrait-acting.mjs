@@ -59,9 +59,9 @@ export function dialogueBeat(t,play,reduced=false,cues=null){
  };
 }
 const axis=new Vector3(),parent=new Quaternion(),d=new Quaternion(),world=new Quaternion();
-export function preparePortrait(root){
+export function preparePortrait(root,{lidTravel=.007}={}){
  const pick=name=>{const b=root.getObjectByName(name);return b?.parent?{b,q:b.quaternion.clone(),p:b.position.clone(),used:false}:null;};
- return {root,head:pick('Head'),jaw:pick('Jaw'),lids:[pick('LidL'),pick('LidR')].filter(Boolean),brows:[pick('BrowL'),pick('BrowR')].filter(Boolean)};
+ return {root,lidTravel:Math.min(.0145,Math.max(.007,Number.isFinite(lidTravel)?lidTravel:.007)),head:pick('Head'),jaw:pick('Jaw'),lids:[pick('LidL'),pick('LidR')].filter(Boolean),brows:[pick('BrowL'),pick('BrowR')].filter(Boolean)};
 }
 function remember(x){if(!x.used){x.q.copy(x.b.quaternion);x.p.copy(x.b.position);x.used=true;}}
 export function restorePortrait(s){
@@ -83,5 +83,5 @@ export function applyPortrait(s,p){
  if(!p)return;
  spin(s,s.head,p.pitch);spin(s,s.jaw,-p.jaw);
  for(let i=0;i<s.brows.length;i++)shift(s,s.brows[i],(p.brow||0)*(i===0?1:.78));
- for(const x of s.lids)if(p.blink>.008)shift(s,x,-.007*unit(p.blink));
+ for(const x of s.lids)if(p.blink>.008)shift(s,x,-s.lidTravel*unit(p.blink));
 }
