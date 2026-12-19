@@ -58,7 +58,20 @@ export function createWorld(THREE, scene) {
       if(kind==='wood')n+=(Math.sin(x*.37+Math.sin(y*.075)*.65)+.5*Math.cos(x*.91+y*.011))*16;
       else n+=(Math.sin(x*.23+y*.17)*Math.sin(x*.32-y*.19)+Math.sin(x*.09-y*.18))*(kind==='plaster'?12:16);
       const i=(y*128+x)*4;
-      if(kind==='slate'){
+      if(kind==='wood'){
+        // Long split grain and pore lines are baked into the existing diffuse.
+        // One random sample per texel keeps all stage placement deterministic.
+        const river=x+2.7*Math.sin(y*.062)+1.35*Math.sin(y*.144+x*.051);
+        const fibers=7*Math.sin(river*.61)+3.7*Math.cos(river*1.49)+2.3*Math.sin(river*2.83);
+        const swirl=Math.exp(-((x-83)**2/195+(y-42)**2/500));
+        const tea=.5+.5*Math.sin((x+swirl*13)*.103+y*.027);
+        const pore=Math.max(0,Math.sin(river*.94-y*.043))**11;
+        const wet=(rgb[0]<95?.88:.40)*tea;
+        const value=n*.20+fibers+swirl*6-pore*8;
+        img.data[i]=rgb[0]+value-19*wet;
+        img.data[i+1]=rgb[1]+value-12*wet;
+        img.data[i+2]=rgb[2]+value-5*wet;
+      }else if(kind==='slate'){
         // Bake staggered slate courses into the existing 128² diffuse map.
         // X climbs each pitch towards the ridge; Y runs along the gutter.
         const pitch=Math.abs(x-63.5),row=Math.floor(pitch/9),along=y+(row%2)*10;
@@ -143,13 +156,13 @@ export function createWorld(THREE, scene) {
   };
   cobble.customProgramCacheKey=()=> 'veyr-wetstone-v2';
   const wood=surface(0x68604b,'wood',.74);
-  const wetwood=surface(0x414942,'wood',.54);
-  const deck=surface(0x8d7353,'wood',.69);
+  const wetwood=surface(0x4e5149,'wood',.43);
+  const deck=surface(0x8f7152,'wood',.64);
   const dark=material(0x151e20,.85);
   const copper=material(0x95845f,.42,.55);
   const painted=material(0x294548,.77);
   const rope=surface(0x8d7960,'wood',.98);
-  const iron=material(0x4d5250,.4,.42);
+  const iron=material(0x535955,.49,.55);
   const verdigris=surface(0x52695f,'plaster',.84),cream=surface(0x938774,'plaster',.93);
   const tarOxide=surface(0x704c43,'plaster',.85),damask=surface(0x70433c,'wood',.96);
   const clothA=material(0x695a44,1),clothB=material(0x37534e,1),clothC=material(0x765044,1);
@@ -321,9 +334,22 @@ export function createWorld(THREE, scene) {
       b(iron,wx,wy,front+.115,.67,.046,.045);
       b(edge,wx,wy-.58,front+.12,1.01,.15,.34);
     }
-    roof(x,h,z,w+.28,1.18+(num%3)*.28,d+.44);
-    b(edge,x+w*.27,h+.58,z-.53,.45,1.92,.48);
-    b(edge,x+w*.27,h+1.54,z-.53,.56,.17,.61);
+    // Seven existing buildings have identifiable rooflines: broad smoke-stack,
+    // twin pots, clipped low shed, lean flue and ridge stack. Keep two batched
+    // bricks per house, no added objects or change to traversable architecture.
+    const pitch=[1.08,1.58,1.96,1.02,1.67,1.25,1.83][num%7];
+    roof(x,h,z,w+.28,pitch,d+.44);
+    const chimney=[
+      [[-.27,-.60,.56,1.68,.69,.56],[ -.27,-.60,1.39,.23,.82,.69]],
+      [[ .13,-.69,.89,2.65,.26,.39],[  .25,-.69,.70,2.22,.26,.39]],
+      [[-.21, .29,.79,2.35,.34,.41],[ -.21, .29,1.91,.15,.49,.53]],
+      [[ .31,-.84,.37,1.24,.67,.43],[  .28,-.84,.98,.18,.82,.55]],
+      [[-.06,-1.04,1.14,2.10,.78,.56],[-.06,-1.04,2.14,.18,.89,.68]],
+      [[ .23, .37,.67,1.97,.30,.38],[  .23, .37,1.54,.25,.43,.47]],
+      [[-.25,-.54,.78,2.32,.40,.46],[ -.25,-.54,1.94,.17,.56,.55]]
+    ][num%7];
+    for(const [offset,depth,up,height,width,thickness] of chimney)
+      b(edge,x+w*offset,h+up,z+depth,width,height,thickness);
   }
   const houses=[[-14,-13.6,3.8,3.65,4.9],[-10,-14.3,3.95,4.7,5.5],[-5.87,-14.8,4.1,4.5,4.4],[-1.85,-15.1,3.9,4.35,4.95],[2.16,-15.6,4.1,3.9,5.8],[6.75,-16.1,4.9,4.1,4.55],[11.8,-15.1,4.7,4.4,5.15]];
   houses.forEach((h,i)=>building(...h,i));
@@ -573,18 +599,26 @@ export function createWorld(THREE, scene) {
         vec3 col=mix(vec3(.012,.074,.079),bounce,fres*.83+.09);
         float spec=pow(max(0.,dot(n,normalize(v+normalize(vec3(-.46,.51,-.63))))),65.);
         col+=vec3(.52,.44,.37)*spec*.38;
-        float harbor=exp(-abs(wPos.z-2.71)*3.3)*step(-.72,sin(wPos.x*4.1+uTime*.80));
+        float runup=2.72+.09*sin(wPos.x*.58+uTime*.52)+.048*sin(wPos.x*2.2-uTime*.91);
+        float wetEdge=abs(wPos.z-runup);
+        float fray=sin(wPos.x*5.2+sin(wPos.x*1.19)*1.8+uTime*.68);
+        float broken=smoothstep(-.55,.39,fray);
+        float edgeAA=max(.006,fwidth(wetEdge));
+        float harbor=(1.-smoothstep(.028,.23+edgeAA,wetEdge))*broken;
+        float returnWash=(1.-smoothstep(.12,.69,wetEdge))*smoothstep(.08,.46,wetEdge);
         float tide=foam*max(0.,sin(wPos.x*6.1+wPos.z*2.1+uTime*.21));
         float swell=sin(wPos.x*.35 + sin(wPos.z*.31+uTime*.21)*1.6+uTime*.14)*sin(wPos.z*.53-wPos.x*.11);
         col+=vec3(.013,.029,.022)*swell;
-        col=mix(col,vec3(.47,.56,.53),harbor*.32+tide*.07);
+        col=mix(col,vec3(.45,.55,.51),harbor*.36+tide*.06);
+        col+=vec3(.021,.043,.039)*returnWash*(.55+.45*fray);
         float warm=0.;
         for(int i=0;i<3;i++){
           float x=float(i)*5.4-4.0;
           warm+=exp(-abs(wPos.x-x+.23*sin(wPos.z*3.+uTime))*2.1-abs(wPos.z-2.6)*.36);
         }
         col+=vec3(.27,.12,.035)*warm*(.52+.24*sin(wPos.z*16.+uTime*3.))*(1.-fres*.4);
-        col=mix(col,vec3(.13,.18,.20),fade*.96);
+        vec3 horizonMix=mix(vec3(.145,.226,.238),vec3(.118,.155,.175),uWeather);
+        col=mix(col,horizonMix,fade*.94);
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -606,7 +640,7 @@ export function createWorld(THREE, scene) {
       #endif
       gl_Position=projectionMatrix*modelViewMatrix*q;}`,
     fragmentShader:`varying vec2 uvLocal;void main(){float r=length(uvLocal*2.-1.);
-      float a=(1.-smoothstep(.18,.96,r))*(1.-smoothstep(.06,.99,r))*.58;
+      float a=(1.-smoothstep(.24,.87,r))*(1.-smoothstep(.12,.98,r))*.67;
       gl_FragColor=vec4(.025,.021,.018,a);}`
   });
   const contactGeo=new THREE.PlaneGeometry(1,1);contactGeo.rotateX(-Math.PI/2);

@@ -32,6 +32,12 @@ export function advanceRest(s,dt,{active=true,reduced=false}={}){
  }
  return restIndex(s.seed,s.turn);
 }
+// After a considered conversation, return to the next authored rest pose
+// instead of re-starting the exact same shoulder/wrist pose on every small visit.
+export function restAfterConversation(s,seconds,{reduced=false}={}){
+ if(!reduced&&s.role==='mira'&&Number.isFinite(seconds)&&seconds>=1.2){s.turn++;s.elapsed=0;}
+ return restIndex(s.seed,s.turn);
+}
 export function makeRestClips(root,{staticBreath=false}={}){
  const slots=Object.fromEntries(trackBones.map(n=>[n,root.getObjectByName(n)]));
  if(trackBones.some(n=>!slots[n]?.parent))return [];

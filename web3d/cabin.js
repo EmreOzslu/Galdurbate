@@ -4,7 +4,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {cabinLook} from './cabin-look.js';
 import {entry,cabinPath} from './cabin-layout.mjs';
 const $=x=>document.getElementById(x);
-export function createCabin(renderer,character){
+export function createCabin(renderer,character,sound){
+ let floorDistance=0,leftFoot=false,lastAspect=null;
  let state=null,isOpen=false,stage=null,waiting=null,mode='',origin=null,navigation=null,friend=null,mixer=null,actions={},moving=false,showNote=false,warm=true;
  const cam=new T.PerspectiveCamera(44,1,.06,35),floor=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
  const track=new T.Vector3(),aim=new T.Vector3();
@@ -33,30 +34,31 @@ export function createCabin(renderer,character){
  function sync(){$('cabinLamp').textContent=warm?'Fener · Açık':'Fener · Kapalı';$('cabinLamp').setAttribute('aria-pressed',String(warm));$('cabinLamp').disabled=!stage;
   $('cabinNote').disabled=!stage;$('cabinNoteText').hidden=!showNote;}
  async function open(where,button){
-   if(isOpen)return;isOpen=true;mode=where;origin=button;showNote=false;warm=true;navigation=null;state='loading';
+   if(isOpen)return;isOpen=true;floorDistance=0;leftFoot=false;sound?.setCabin(true);sound?.begin();mode=where;origin=button;showNote=false;warm=true;navigation=null;state='loading';
    if(where==='menu')$('splash').style.visibility='hidden';else $('panel').style.visibility='hidden';
    $('cabin').hidden=false;$('cabinStatus').textContent='Vapurun kamarası hazırlanıyor…';sync();$('cabinExit').focus({preventScroll:true});
    try{await load();if(!isOpen)return;state='ready';friend.position.set(...entry);friend.rotation.y=Math.PI;setMoving(false);lantern.intensity=17;$('cabinStatus').textContent='Tahtaya dokun · masaya veya pencereye yaklaş';sync();}
    catch(err){if(isOpen){state='error';$('cabinStatus').textContent='Kamara modeli açılmadı; kapatıp güverteye dön.';}}
  }
  function close(){
-   if(!isOpen)return;isOpen=false;state=null;navigation=null;$('cabin').hidden=true;
+   if(!isOpen)return;isOpen=false;sound?.setCabin(false);state=null;navigation=null;$('cabin').hidden=true;
    if(mode==='menu')$('splash').style.visibility='';else $('panel').style.visibility='';
    origin?.focus({preventScroll:true});
  }
  function render(dt,w,h){
-   if(!isOpen)return false;if(state!=='ready')return true;
+   if(!isOpen)return false;sound?.ambience(performance.now()/1000,.43,showNote,true);if(state!=='ready')return true;
    const p=friend.position;
    if(navigation){const dx=navigation.x-p.x,dz=navigation.z-p.z,d=Math.hypot(dx,dz);if(d<.045){navigation=null;setMoving(false);}else{
-     const speed=Math.min(d,2.1*dt);p.x+=speed*dx/d;p.z+=speed*dz/d;friend.rotation.y+=Math.atan2(Math.sin(Math.atan2(dx,dz)-friend.rotation.y),Math.cos(Math.atan2(dx,dz)-friend.rotation.y))*Math.min(1,dt*10);setMoving(true);
+     const speed=Math.min(d,2.1*dt);floorDistance+=speed;if(floorDistance>=.61){floorDistance-=.61;leftFoot=!leftFoot;sound?.step(true,leftFoot?-.12:.12);}p.x+=speed*dx/d;p.z+=speed*dz/d;friend.rotation.y+=Math.atan2(Math.sin(Math.atan2(dx,dz)-friend.rotation.y),Math.cos(Math.atan2(dx,dz)-friend.rotation.y))*Math.min(1,dt*10);setMoving(true);
    }}
    mixer.update(dt);lantern.intensity+=((warm?17:0)-lantern.intensity)*Math.min(1,dt*7);
-   cam.aspect=w/Math.max(1,h);cam.fov=cam.aspect<.82?67:57;cam.updateProjectionMatrix();
+   const aspect=w/Math.max(1,h);if(aspect!==lastAspect){lastAspect=cam.aspect=aspect;cam.fov=aspect<.82?67:57;cam.updateProjectionMatrix();}
    track.set(.41+p.x*.15,2.36,1.69);aim.set(-.21+p.x*.32,.79,-.62+p.z*.16);cam.position.copy(track);cam.lookAt(aim);
    for(const lm of lamps)lm.emissiveIntensity=.22+(lantern.intensity/17)*.49;renderer.render(stage,cam);return true;
  }
  renderer.domElement.addEventListener('pointerup',e=>{
    if(!isOpen||state!=='ready'||e.button>0)return;
+   sound?.begin(); // Pointer activation can unlock a direct-link cabin session.
    cursor.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(cursor,cam);
    if(ray.ray.intersectPlane(floor,hit)&&cabinPath(friend.position.x,friend.position.z,hit.x,hit.z))navigation={x:hit.x,z:hit.z};
  });

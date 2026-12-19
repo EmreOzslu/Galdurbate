@@ -17,9 +17,10 @@ import {prepareFacialSurface,updateFacialSurface} from './facial-surface.mjs';
 import {preparePortrait,compileDialogue,dialogueBeat,applyPortrait,restorePortrait} from './portrait-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
 import {prepareHeadStability,restoreHeadStability,applyHeadStability,measureHeadStability} from './head-stability.mjs';
-import {advanceRest,makeRestClips,newRestSchedule,restSnapshot,NPC_REST} from './idle-poses.mjs';
+import {advanceRest,restAfterConversation,makeRestClips,newRestSchedule,restSnapshot,NPC_REST} from './idle-poses.mjs';
 const pace=startMotion(),heroPivot=newPivot(),miraPivot=newPivot(),gaitProbe=new URLSearchParams(location.search).get('adim')==='1';
-import Rapier from '@dimforge/rapier3d-compat';
+import {createBarrelPhysics} from './harbor-physics.mjs';
+import {newFrameQuality,advanceFrameQuality} from './frame-quality.mjs';
 import {createWorld} from './world.js';
 import {actors,points,walkable,battlePoint,path} from './map.js';
 import {fresh,restore,objective,route,resolve,reserveEnding,battleStart,battleStep} from './rules.mjs';
@@ -30,18 +31,20 @@ const key='veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, last=performance.now(),tick=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const faceTowardMira=new T.Vector3(),faceTowardScout=new T.Vector3();
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
-const sound=makeSound(silent);
+const sound=makeSound(silent),physics=createBarrelPhysics();
+let requestedSceneryPhysics=false;
+const quality=newFrameQuality(globalThis.devicePixelRatio,touch?1.45:1.75);
 function tone(hz,vol=.1,decay=.26){const audio=sound.context;if(!audio||silent)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*.54,t+decay);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+decay);o.connect(g).connect(audio.destination);o.start();o.stop(t+decay+.02);}catch{}}
 function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTimeout(()=>$('status').textContent='',2600);}
 function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
 function toggleTrail(on){$('routeList').hidden=!on;$('routeToggle').setAttribute('aria-expanded',String(on));}
 function film(on){document.body.classList.toggle('cinematic',on);$('filmBars').hidden=!on;}
 function dialog(name,title,line,choices,id){if(id!==mode||$('dialog').textContent!==line){dialogStart=tick;dialogueScore=(id==='mira'||(id==='camp'&&name.startsWith('Mira')))?compileDialogue(line):null;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
-function close(){film(false);mode=null;dialogueScore=null;$('panel').hidden=true;$('trail').hidden=!active;}
+function close(){if((mode==='mira'||mode==='camp')&&dialogueScore&&mira){mira.restIndex=restAfterConversation(mira.rest,tick-dialogStart,{reduced});}film(false);mode=null;dialogueScore=null;$('panel').hidden=true;$('trail').hidden=!active;}
 function act(id){
  if(id==='mira'&&state.outcome){say('Mira kampa geçti.');return;}
  if(id==='mira')return dialog('Mira · iskele bekçisi','Dönen gemi','Karantina diyorlar. Ama vapur üç gündür görünen hiçbir kıyıya uğramadı. Listede kendi adımı gördüm.',[['“Mührü ve listeyi bulurum.”',()=>{state.met=true;save();close();}]],id);
@@ -59,18 +62,19 @@ function updateBattle(){
  const b=state.battle;if(b.done){setClip(guard,b.win?'Gesture':'Idle');if(b.win){pick('çatışma');setClip(hero,'Idle');}else{state.battle=null;close();say('Geri çekildin. Diğer yollar açık.');}return;}
  dialog('Taktik sıra · set','Kıyı muhafızı',`Can ${b.hp}/5 · Muhafız ${b.enemy}/3 · Yakınlık ${b.guard-b.hero} adım. İki adım ilerleyip işaret kolunu çekersen dövüşmeden geçebilirsin.`,[['İlerle',()=>turn('move'),b.guard-b.hero<=1],['Vur',()=>turn('attack'),b.guard-b.hero!==1],['Savun',()=>turn('block')],['Kolu çek',()=>turn('lever'),b.hero<2],['Geri çekil',()=>turn('retreat')]],'battle');
 }
-function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
+function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);if(a==='attack')hero.gripAt=tick;const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
 function restoreTurnBody(ch){for(const j of ch?.turnBones??[])if(j.applied){j.b.quaternion.copy(j.saved);j.applied=false;}}
 const turnQ=new T.Quaternion(),turnBasis=new T.Quaternion(),turnAxis=new T.Vector3(),worldUp=new T.Vector3(0,1,0);
 function turnBody(ch,plan){
  if(!plan||!ch?.turnBones)return;
- const {lead,arms}=pivotPose(plan),direction=plan.swing===0?1:-1;
+ const {lead,arms,gaze}=pivotPose(plan),direction=plan.swing===0?1:-1;
  for(const j of ch.turnBones){
   j.saved.copy(j.b.quaternion);j.applied=true;
   j.b.parent.getWorldQuaternion(turnBasis).invert();
   turnAxis.copy(worldUp).applyQuaternion(turnBasis);
   const amount=reduced?.45:1;
-  const rad=amount*(j.family==='arm'?arms*direction*j.amount:lead*j.amount);
+  const rad=amount*(j.family==='arm'?arms*direction*j.amount:
+    j.b.name==='Head'?gaze-lead*.76:lead*j.amount);
   j.b.quaternion.premultiply(turnQ.setFromAxisAngle(turnAxis,rad));j.b.updateWorldMatrix(false,true);
  }
 }
@@ -94,7 +98,7 @@ function character(copy,tint,role){
  scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
   const b=m.getObjectByName(n);return b?.parent?[{b,amount,family,saved:new T.Quaternion(),applied:false}]:[];
  });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m),portrait:preparePortrait(m)};setClip(c,'Idle');return c;}
-function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
+function spill(){physics.spill();}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
 }
@@ -190,13 +194,17 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  let footPhase='none';
  if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
  else if(turnStep){feet?.pivot(turnStep);footPhase='pivot';strideDistance=0;strideWeight=0;}
- else if(target&&!mode){if(strideWeight>.012){feet?.update(strideDistance,strideWeight,course,true);footPhase='walk';}}
+ else if(target&&!mode){
+  if(strideWeight>.012){feet?.update(strideDistance,strideWeight,course,true);footPhase='walk';}
+ }
  else{
   if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
   strideDistance=0;strideWeight=0;
  }
  for(const c of [hero,mira,guard]){
-  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:c===mira&&!!dialogueScore&&actingCue?.play==='Talk',npc:c!==hero,reduced});
+  const punch=tick-(c.gripAt??-10);
+  const grip=punch>=0&&punch<.58?smooth(punch/.13)*(1-smooth((punch-.29)/.29)):0;
+  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:c===mira&&!!dialogueScore&&actingCue?.play==='Talk',npc:c!==hero,reduced,grip:reduced?0:grip*.82});
   updateClothRig(c.cloth,tick,dt,{reduced,wind:state.epilogue?.28:.65});
  }
  if(gaitProbe){
@@ -204,9 +212,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  const lr=l&&r?l.getWorldPosition(new T.Vector3()).sub(r.getWorldPosition(new T.Vector3())):null;
  const facing=lr?Math.atan2(-lr.z,lr.x):null;
  window.__veyrGait={facing,course,position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,faceOptics:[hero.face,mira.face].map(f=>f&&({yaw:f.yaw,pitch:f.pitch,mouth:f.mouth.slice()})),fingerTips:[hero.finger?.segmentCounts,mira.finger?.segmentCounts],fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
- accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
- if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,paintDpr:quality.dpr,sceneryPhysics:physics.ready,faceOptics:[hero.face,mira.face].map(f=>f&&({yaw:f.yaw,pitch:f.pitch,mouth:f.mouth.slice()})),fingerTips:[hero.finger?.segmentCounts,mira.finger?.segmentCounts],fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
+ physics.update(dt,stage.barrel);
  stage.setContacts?.(contacts);
  stage.update(tick,dt,{...state,flooded:state.route==='vana',sky:state.epilogue?'clear':'rain',reducedMotion:reduced});
  const fov=lensFor(camera.aspect);
@@ -221,17 +228,20 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  }
  desired.lerp(camera.position,reduced?0:Math.exp(-elapsed*6.2));
  camera.position.copy(desired);look.lerp(aim,reduced?1:1-Math.exp(-elapsed*7.4));camera.lookAt(look);
+ const nextDpr=advanceFrameQuality(quality,elapsed,active);if(nextDpr!=null)renderer.setPixelRatio(nextDpr);
  renderer.render(scene,camera);
+ // The first submitted 3D frame never waits for optional scenery physics.
+ if(!requestedSceneryPhysics){requestedSceneryPhysics=true;setTimeout(()=>void physics.start(stage.barrel),0);}
 }
 async function boot(){
  scene=new T.Scene();
- renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(touch?1.45:1.75,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;$('viewport').append(renderer.domElement);
+ renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(quality.dpr);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;$('viewport').append(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
  portraitLight=new T.PointLight(0xffcda8,0,5,2);faceFill=new T.PointLight(0x8ac9d7,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
- const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-veyrliman.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-form.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
+ const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-veyrliman.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-form.glb',import.meta.url).href),stage.ready??Promise.resolve()]);
  hero=character(player,null,'scout');mira=character(model,null,'mira');guard=character(player,'#392423','guard');hero.face=prepareFacialSurface(hero.root,'scout');mira.face=prepareFacialSurface(mira.root,'mira');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;contacts=[hero.root.position,mira.root.position,guard.root.position];
  walkData=(new URLSearchParams(location.search).get('yuruyus')!=='eski')?capturedWalk(hero.root):null;
  if(walkData)hero.clips.Walk=hero.mixer.clipAction(walkData.clip);
@@ -241,14 +251,13 @@ async function boot(){
   $('load').textContent=bank.count+' insan kaydı · yön ve zemin eşleşmesi açık';
  }).catch(()=>{});
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10),{human:!!walkData});
- engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
  const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}
  renderer.domElement.addEventListener('pointerup',e=>{if(!active||mode||cabin?.active||e.button>0)return;pointer.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(pointer,camera);if(!ray.ray.intersectPlane(floor,hit))return;for(const [id,p] of Object.entries(points)){const test=new T.Vector3(p.x,id==='mira'?1.05:.05,p.z).project(camera);const d=Math.hypot(e.clientX-(test.x*.5+.5)*innerWidth,e.clientY-(-test.y*.5+.5)*innerHeight);if(d<(touch?31:26)){if(Math.hypot(hero.root.position.x-p.x,hero.root.position.z-p.z)<2.15)act(id);else{hover=id;select(p.x,p.z);}return;}}hover=null;select(hit.x,hit.z);});
  renderer.domElement.addEventListener('wheel',e=>{if(active&&!mode){zoom=T.MathUtils.clamp(zoom+e.deltaY*.0008,.72,1.3);e.preventDefault();}},{passive:false});
  addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
  $('routeToggle').onclick=()=>toggleTrail($('routeList').hidden);
  $('rotate').onclick=()=>angle+=Math.PI/3;$('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');$('mute').onclick=()=>{silent=!silent;sound.set(silent);try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{} $('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');};
- comparison=createComparison(renderer);atlas=createAtlas(renderer);cabin=createCabin(renderer,player);$('cabinStart').disabled=false;$('compareStart').disabled=false;$('atlasStart').disabled=false;
+ comparison=createComparison(renderer);atlas=createAtlas(renderer);cabin=createCabin(renderer,player,sound);$('cabinStart').disabled=false;$('compareStart').disabled=false;$('atlasStart').disabled=false;
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
  $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent='3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }

@@ -139,15 +139,21 @@ export function prepareFingerRig(root){
  state.segmentCounts=descriptors.map(x=>x.ds.map(d=>d.joints.map(j=>j.count)));
  return state;
 }
-export function articulateFingers(state,t,{walk=false,talk=false,npc=false,reduced=false}={}){
+export function articulateFingers(state,t,{walk=false,talk=false,npc=false,reduced=false,grip=0}={}){
  if(!state)return;
  for(const [side,x] of state.descriptors.entries())for(const [i,d] of x.ds.entries()){
   const base=i===0?.065:.11+.018*i;
   const sway=reduced?0:Math.sin((walk?4.4:1.7)*t+side*1.32+i*.36)*(walk?.056:talk?.035:.014);
-  const bend=base+(npc?.026:0)+sway;
+  const g=smooth(Number.isFinite(grip)?grip:0);
+  const bend=base+(npc?.026:0)+(1-g)*sway;
+  // Sequential flexion: proximal pulls the finger toward the palm; middle
+  // closes it; fingertip relaxes around the palm, not a uniform talon curve.
+  const close=i===0?[.58,.37]:[1.07+.071*i,1.01+.038*i,.53+.043*i];
   for(const [n,j] of d.joints.entries()){
-   j.bone.quaternion.copy(j.base).multiply(delta.setFromAxisAngle(j.axis,bend*[1,.68,.48][n]));
+   j.bone.quaternion.copy(j.base).multiply(delta.setFromAxisAngle(j.axis,bend*[1,.68,.48][n]*(1-g)+close[n]*g));
+   if(i===0&&n===0&&g>0)j.bone.quaternion.multiply(opposition.setFromAxisAngle(thumbTwist,.40*g*(side===0?-1:1)));
   }
  }
 }
+const thumbTwist=new Vector3(0,1,0),opposition=new Quaternion();
 const delta=new Quaternion();

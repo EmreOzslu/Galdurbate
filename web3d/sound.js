@@ -1,7 +1,7 @@
 // Original synthesized, spatial game ambience. This module contains no dialogue or external samples.
 export function makeSound(initiallySilent=false){
  let ctx,bus,rain,sea,near,wind,noise,music,silent=initiallySilent;
- let noteAt=-1,phrase=0;
+ let noteAt=-1,phrase=0,cabin=false;
  const modes=[[146.83,220,261.63],[130.81,196,246.94],[116.54,174.61,220],[130.81,196,293.66],[146.83,220,293.66],[174.61,220,261.63],[130.81,196,246.94],[116.54,174.61,220]],pulse=[1.5,1.5,2.4];
  function pluck(t,hz,amp,pan){
   const s=ctx.createOscillator(),v=ctx.createGain(),p=ctx.createStereoPanner?.();
@@ -51,12 +51,12 @@ export function makeSound(initiallySilent=false){
   if(!ctx||!audible()||ctx.state!=='running'||!noise)return;const now=ctx.currentTime;
   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner?.();n.buffer=noise;n.playbackRate.value=.83+Math.random()*.34;n.connect(f).connect(g);
   if(p){p.pan.value=pan;g.connect(p).connect(bus);}else g.connect(bus);
-  f.type='bandpass';f.frequency.value=wood?340:1090;f.Q.value=wood?1.6:.72;
+  f.type='bandpass';f.frequency.value=wood?(cabin?285:340):1090;f.Q.value=wood?1.6:.72;
   g.gain.setValueAtTime(wood?.15:.086,now);g.gain.exponentialRampToValueAtTime(.0002,now+.098);
   n.start(now,.1+Math.random()*2.8,.13);n.stop(now+.14);
   const s=ctx.createBufferSource(),q=ctx.createBiquadFilter(),a=ctx.createGain();s.buffer=noise;s.playbackRate.value=wood?.63:1.24;
   q.type='bandpass';q.frequency.value=wood?178:2210;q.Q.value=wood?1.9:.82;s.connect(q).connect(a).connect(p||bus);
-  a.gain.setValueAtTime(wood?.032:.022,now+.018);a.gain.exponentialRampToValueAtTime(.0002,now+.105);
+  a.gain.setValueAtTime(wood?(cabin?.041:.032):.022,now+.018);a.gain.exponentialRampToValueAtTime(.0002,now+.105);
   s.onended=()=>{s.disconnect();q.disconnect();a.disconnect();p?.disconnect();n.disconnect();f.disconnect();g.disconnect();};
   s.start(now+.018,2.3,.10);s.stop(now+.126);
  }
@@ -64,18 +64,31 @@ export function makeSound(initiallySilent=false){
  function ambience(t,water,conversation,underAwning){
   if(!ctx||!audible()||ctx.state!=='running'||(t>=updateAt&&t-updateAt<.09)||!near)return;updateAt=t;const now=ctx.currentTime;
   water=Math.max(0,Math.min(1,Number.isFinite(water)?water:0));
+  score(now);
+  if(cabin){
+   // A closed space retains structure-borne surf without bright exterior hiss.
+   rain.gain.gain.setTargetAtTime(.011,now,.38);rain.filter.frequency.setTargetAtTime(590,now,.42);
+   sea.gain.gain.setTargetAtTime(.078,now,.46);sea.filter.frequency.setTargetAtTime(92,now,.51);
+   near.gain.gain.setTargetAtTime(.004,now,.39);wind.gain.gain.setTargetAtTime(.004,now,.43);
+   music.gain.setTargetAtTime(.36,now,.51);
+   return;
+  }
+  sea.filter.frequency.setTargetAtTime(192,now,.45);
+
   const gust=.5+.28*Math.sin(t*.44)+.22*Math.sin(t*.97+.7);
   wind.gain.gain.setTargetAtTime((underAwning?.005:.021+water*.021)*(conversation?.65:1)*(.55+.45*gust),now,.53);
   wind.filter.frequency.setTargetAtTime(underAwning?260:390+gust*290,now,.54);
   wind.pan?.pan.setTargetAtTime(-.18+Math.sin(t*.31)*.35,now,.85);
   near.pan?.pan.setTargetAtTime(.20+Math.sin(t*.76)*.13,now,.47);
-  score(now);music.gain.setTargetAtTime(conversation?.17:.47,now,.45);
+  music.gain.setTargetAtTime(conversation?.17:.47,now,.45);
   rain.filter.frequency.setTargetAtTime(underAwning?1370:3040,now,.38);
   near.filter.frequency.setTargetAtTime(underAwning?615:810+water*380,now,.42);
   rain.gain.gain.setTargetAtTime((conversation?.043:.062)*(underAwning?.40:1),now,.2);
   sea.gain.gain.setTargetAtTime(.06+water*(.12+.034*Math.sin(t*.82)+.017*Math.sin(t*1.33)),now,.37);
   near.gain.gain.setTargetAtTime(water*(.022+.02*Math.sin(t*1.01+.2)),now,.3);
+
  }
+ function setCabin(flag){cabin=!!flag;updateAt=-Infinity;}
  function set(flag){silent=flag;if(!ctx&&audible())begin();else syncPage();}
- return {begin,step,ambience,set,get context(){return ctx;}};
+ return {begin,step,ambience,setCabin,set,get context(){return ctx;}};
 }
