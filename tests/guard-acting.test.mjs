@@ -36,9 +36,12 @@ test('real gate callback: alert begins next pose frame, with no foot motion, no 
  assert(actionsCode&&cueCode&&headCode,'production excerpt anchored');
  const g=createGameFixture(model), guard=g.guard;
  for(let i=0;i<30;i++)g.step();
- const oldFeet=feet(guard), startAngle=local(guard,'UpperArmL'), startHead=worldHead(guard);
+ const startAngle=local(guard,'UpperArmL');
  const beforeRest=guard.rest.elapsed;
  g.enter();
+ // Presentation staging is independent of the subsequent motionless guard mask.
+ // The real browser test covers the walking approach and its facing changes.
+ const oldFeet=feet(guard),startHead=worldHead(guard);
  assert.equal(g.mode,'battle');
  // Actual presentation loop chooses Guard on the frame after the callback.
  g.step();

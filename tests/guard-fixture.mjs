@@ -44,6 +44,6 @@ export function createGameFixture(model,source=src){
  runInContext(actions+character+"\nguard=character(model,'#392423','guard');hero=character(model,null,'scout');guard.root.position.set(...actors.guard);hero.root.position.set(...actors.hero);",c);
  const step=runInContext(stepCode,c),interact=runInContext('act',c);
  const choose=(name)=>{const a=choices.find(it=>it[0]===name);assert(a&&!a[2],name);a[1]();};
- return {step:()=>step(1/60), state, enter(){interact('set');choose('Muhafızla yüzleş');}, choose,
+ return {step:()=>step(1/60), state, enter(){interact('set');c.reduced=true;choose('Muhafızla yüzleş');c.reduced=false;}, choose,
          get guard(){return c.guard;},get hero(){return c.hero;},get mode(){return c.mode;}};
 }

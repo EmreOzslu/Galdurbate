@@ -1,6 +1,7 @@
+import {harborAcoustics} from './harbor-acoustics.mjs';
 // Original synthesized, spatial game ambience. This module contains no dialogue or external samples.
 export function makeSound(initiallySilent=false){
- let ctx,bus,rain,sea,near,wind,noise,music,silent=initiallySilent;
+ let ctx,bus,rain,sea,near,wind,hullBed,noise,music,silent=initiallySilent;
  let noteAt=-1,phrase=0,cabin=false;
  const modes=[[146.83,220,261.63],[130.81,196,246.94],[116.54,174.61,220],[130.81,196,293.66],[146.83,220,293.66],[174.61,220,261.63],[130.81,196,246.94],[116.54,174.61,220]],pulse=[1.5,1.5,2.4];
  function pluck(t,hz,amp,pan){
@@ -44,6 +45,7 @@ export function makeSound(initiallySilent=false){
   sea=source(noise,'lowpass',192,.19,1.83);
   near=source(noise,'bandpass',1020,0,3.24,.24);
   wind=source(noise,'bandpass',480,.028,2.67,-.22);wind.filter.Q.value=.57;
+  hullBed=source(noise,'bandpass',168,0,4.02);hullBed.filter.Q.value=2.05;
   wake();
   }catch{}
  }
@@ -61,15 +63,18 @@ export function makeSound(initiallySilent=false){
   s.start(now+.018,2.3,.10);s.stop(now+.126);
  }
  let updateAt=0;
- function ambience(t,water,conversation,underAwning){
+ function ambience(t,position,conversation,underAwning){
   if(!ctx||!audible()||ctx.state!=='running'||(t>=updateAt&&t-updateAt<.09)||!near)return;updateAt=t;const now=ctx.currentTime;
-  water=Math.max(0,Math.min(1,Number.isFinite(water)?water:0));
+  const {shore:water,hull,shorePan,hullPan,windPan}=harborAcoustics(position);
   score(now);
   if(cabin){
    // A closed space retains structure-borne surf without bright exterior hiss.
    rain.gain.gain.setTargetAtTime(.011,now,.38);rain.filter.frequency.setTargetAtTime(590,now,.42);
    sea.gain.gain.setTargetAtTime(.078,now,.46);sea.filter.frequency.setTargetAtTime(92,now,.51);
    near.gain.gain.setTargetAtTime(.004,now,.39);wind.gain.gain.setTargetAtTime(.004,now,.43);
+   hullBed.gain.gain.setTargetAtTime(.009+hull*.012,now,.58);
+   hullBed.filter.frequency.setTargetAtTime(121,now,.54);
+   hullBed.pan?.pan.setTargetAtTime(0,now,.4);
    music.gain.setTargetAtTime(.36,now,.51);
    return;
   }
@@ -78,8 +83,12 @@ export function makeSound(initiallySilent=false){
   const gust=.5+.28*Math.sin(t*.44)+.22*Math.sin(t*.97+.7);
   wind.gain.gain.setTargetAtTime((underAwning?.005:.021+water*.021)*(conversation?.65:1)*(.55+.45*gust),now,.53);
   wind.filter.frequency.setTargetAtTime(underAwning?260:390+gust*290,now,.54);
-  wind.pan?.pan.setTargetAtTime(-.18+Math.sin(t*.31)*.35,now,.85);
-  near.pan?.pan.setTargetAtTime(.20+Math.sin(t*.76)*.13,now,.47);
+  wind.pan?.pan.setTargetAtTime(windPan,now,.85);
+  near.pan?.pan.setTargetAtTime(shorePan,now,.47);
+  hullBed.pan?.pan.setTargetAtTime(hullPan,now,.64);
+  hullBed.filter.frequency.setTargetAtTime(158+23*Math.sin(t*.62),now,.8);
+  const swell=.54+.29*Math.sin(t*.73+.8)+.15*Math.sin(t*1.31);
+  hullBed.gain.gain.setTargetAtTime(hull*(.008+.020*swell)*(conversation?.42:1),now,.51);
   music.gain.setTargetAtTime(conversation?.17:.47,now,.45);
   rain.filter.frequency.setTargetAtTime(underAwning?1370:3040,now,.38);
   near.filter.frequency.setTargetAtTime(underAwning?615:810+water*380,now,.42);

@@ -587,11 +587,14 @@ export function createWorld(THREE, scene) {
     q.castShadow=m!==cobble&&m!==quayFallback&&m!==lit&&m!==windowLit;
     q.receiveShadow=true;world.add(q);
   }
-  // Lit sea surface with depth-colored crests and a stationary specular axis.
+  // Existing quay and harbor fixtures, not repeating imaginary warm stripes.
+  const seaFixtures=lightPos.map(([x,y,z],i)=>({x,y,z,gain:([20,17,12,18,7,10,5][i]??9)/20})).filter(p=>p.z>=1.35);
+  // Lit sea surface with depth-colored crests and local near-shore reflections.
   const seaG=new THREE.PlaneGeometry(170,150,160,132);
   seaG.rotateX(-Math.PI/2);
   const seaMat=new THREE.ShaderMaterial({
-    uniforms:{uTime:wx,uWeather:cloudCover,uFlash:flash},
+    uniforms:{uTime:wx,uWeather:cloudCover,uFlash:flash,
+      uSeaLanterns:{value:seaFixtures.map(({x,y,z,gain})=>new THREE.Vector4(x,y,z,gain))}},
     vertexShader:`
       uniform float uTime; varying vec3 wPos; varying vec3 wNormal; varying float foam;
       void main(){
@@ -609,7 +612,9 @@ export function createWorld(THREE, scene) {
         gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);
       }`,
     fragmentShader:`
-      uniform float uTime; uniform float uWeather; uniform float uFlash; varying vec3 wPos; varying vec3 wNormal; varying float foam;
+      uniform float uTime; uniform float uWeather; uniform float uFlash;
+      uniform vec4 uSeaLanterns[${seaFixtures.length}];
+      varying vec3 wPos; varying vec3 wNormal; varying float foam;
       ${atmosphereGLSL}
       void main(){
         // Separate the capillary glints from the longer swell. A slow, two-axis
@@ -642,14 +647,26 @@ export function createWorld(THREE, scene) {
         col+=vec3(.009,.017,.016)*swell;
         col=mix(col,vec3(.45,.55,.51),harbor*.36+tide*.06);
         col+=vec3(.021,.043,.039)*returnWash*(.55+.45*fray);
+        // The wall shades a short strip of water; open water keeps the original hue.
+        float seaward=max(0.,wPos.z-runup);
+        float wall=(1.-smoothstep(.07,1.33,seaward))*(1.-smoothstep(15.9,17.48,abs(wPos.x)));
+        col=mix(col,col*vec3(.72,.79,.86),wall*.61);
+        // Anchor every warm highlight to an actual waterfront fixture. The
+        // reflected wave normal breaks it intermittently rather than scrolling bands.
         float warm=0.;
-        for(int i=0;i<3;i++){
-          float x=float(i)*5.4-4.0;
-          warm+=exp(-abs(wPos.x-x+.23*sin(wPos.z*3.+uTime))*2.1-abs(wPos.z-2.6)*.36);
+        if(wPos.z>2.62&&wPos.z<19.2&&abs(wPos.x)<22.){
+          vec3 R=reflect(-v,n);
+          for(int i=0;i<${seaFixtures.length};i++){
+            vec4 lamp=uSeaLanterns[i]; vec3 d=lamp.xyz-wPos;
+            float ds=dot(d.xz,d.xz);
+            float footprint=1.-smoothstep(6.,42.,ds);
+            float specular=pow(max(0.,dot(R,normalize(d))),mix(27.,17.,uWeather));
+            warm+=lamp.w*footprint*specular/(1.+.105*ds);
+          }
         }
-        float shimmer=.54+.15*microAA*sin(fineA*.67+crossDrift)
-                          +.07*microAA*cos(fineB*.51-drift);
-        col+=vec3(.25,.115,.035)*warm*shimmer*(1.-fres*.4);
+        float shimmer=.62+.17*microAA*sin(fineA*.67+crossDrift)
+                          +.08*microAA*cos(fineB*.51-drift);
+        col+=vec3(.34,.145,.043)*min(warm,1.05)*shimmer*(.56+fres*.44);
         vec3 horizonMix=mix(vec3(.145,.226,.238),vec3(.118,.155,.175),uWeather);
         col=mix(col,horizonMix,fade*.94);
         gl_FragColor=vec4(col,1.);

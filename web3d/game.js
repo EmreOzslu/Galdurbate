@@ -54,18 +54,55 @@ function act(id){
  if(id==='manifest'){state.manifest=true;save();tone(285);return dialog('Kamış deposu','Eksik yolcu listesi','Listede on sekiz kişi var. Vapurun dönüş sayfasında aynı adlar bu kez “rızası alındı” diye işaretlenmiş.',[['Listeyi sakla',close]],id);}
  if(id==='seal'){state.seal=true;save();tone(285);return dialog('Tuz pazarı','Soğuk pirinç','Karantina mühründeki kırlangıç ters basılmış. Mira’nın işaretinden farklı; resmi mühür değil.',[['Mührü sakla',close]],id);}
  if(id==='set'){if(!state.met){say('Önce iskelede Mira ile konuş.');return;}if(state.route){say('Vapur iskelesinden ilerle.');return;}
- return dialog('Set kapısı','Vapura nasıl gireceksin?','Sahte kararın yazılı kanıtı varsa muhafızı vazgeçirebilirsin. Vanayı açarsan vapur yana oturur ama pazar sular altında kalır.',[['Kanıtı göster',()=>pick('kanıt'),!(state.manifest&&state.seal)],['Vanayı aç',()=>{if(pick('vana'))spill();}],['Bakım kanalına gir',()=>pick('kanal')],['Muhafızla yüzleş',()=>{state.battle=battleStart();updateBattle();}],['Geri dön',close]],id);}
+ return dialog('Set kapısı','Vapura nasıl gireceksin?','Sahte kararın yazılı kanıtı varsa muhafızı vazgeçirebilirsin. Vanayı açarsan vapur yana oturur ama pazar sular altında kalır.',[['Kanıtı göster',()=>pick('kanıt'),!(state.manifest&&state.seal)],['Vanayı aç',()=>{if(pick('vana'))spill();}],['Bakım kanalına gir',()=>pick('kanal')],['Muhafızla yüzleş',startBattleEntry],['Geri dön',close]],id);}
  if(id==='ferry'){if(!resolve(state)){say(state.outcome?'Kamp seni bekliyor.':'Önce set kapısında bir yol seç.');return;}
  save();mira.root.position.set(-2,0,-8);tone(110,.14,.5);return dialog('Kayıp Vapur','İsimlerin bedeli',state.route==='vana'?'Vapur yana vurdu. Yolcular çıktı ama pazarın alt sokağı su altında. Listede hâlâ isimler var.':state.route==='kanıt'?'Mühür kırıldı. Yolcular sırayla güverteden indi; kimse Çan’a bir isim vermek zorunda kalmadı.':'Vapurun alt güvertesine ulaştın. Bazı yolcular burada. Çan defteri dolu, imza sayfası ise kazınmış.',[['Kamarayı incele',()=>void cabin.open('ferry',$('choices').querySelector('button'))],['Kampa dön',close]],id);}
  if(id==='camp'){if(!state.outcome){say('Mira seni vapurdan sonra kampta bekliyor.');return;}if(state.epilogue){return dialog('Gün doğumu','Veyr’de bir gece',state.choice==='koru'?'Yolcuların adlarını açıklamadın. Sabah meydanda gerçek hikâyeyi bilen yalnızca birkaç kişi vardı.':'Defteri meydanda okudun. Aileler gerçeği öğrendi; isimleri taşıyanlar artık gizlenemeyecek.',[['Dünyaya dön',close]],id);}
  return dialog('Mira · kamp','Bir liste, iki bedel',state.route==='vana'?'Pazarcılar bu gece dükkânlarını kaybetti. Onlara borçluyuz. Ama vapurun listesi hâlâ bizim elimizde.':'Bu defterle yaptıklarını herkese gösterebiliriz. Ama adları okursak kurtardığımız insanları yeniden hedefe koyabiliriz.',[['Yolcuların adlarını koru',()=>{reserveEnding(state,'koru');save();act(id);}],['Defteri meydanda oku',()=>{reserveEnding(state,'yayımla');save();act(id);}],['Düşünmek istiyorum',close]],id);}
 }
 function pick(method){if(!route(state,method))return false;save();close();tone(method==='vana'?88:195,.1,.5);say(method==='vana'?'Vana açıldı · alt pazar yükselen su altında':method==='kanal'?'Bakım kapısı açık · güverteye geç':'Vapur yolu açıldı');return true;}
+let battleEntry=null;
+function startBattleEntry(){
+ const b=battleStart(),p=battlePoint(b.hero,b.guard);
+ const from=hero.root.position,goal=new T.Vector3(...p.hero),mark=new T.Vector3(...p.guard);
+ const approach=reduced?[]:path(from.x,from.z,goal.x,goal.z,state);
+ if(!reduced&&!approach.length&&from.distanceTo(goal)>.025){say('Avluda saf tutmak için yer aç.');return;}
+ state.battle=b;
+ if(reduced){
+  hero.root.position.copy(goal);guard.root.position.copy(mark);
+  hero.root.rotation.y=Math.PI/2;guard.root.rotation.y=-Math.PI/2;updateBattle();return;
+ }
+ dialog('Taktik sıra · set','Kıyı muhafızı','İzci açık avluya çekiliyor; muhafız karşısına geçiyor.',[],'battle-entry');
+ battleEntry={goal,mark};
+ hover=null;remaining=approach;target=remaining.shift()??null;
+}
+function cancelBattleEntry(){
+ battleEntry=null;state.battle=null;target=null;remaining=[];hover=null;
+ setClip(hero,'Idle');setClip(guard,'Idle');close();say('Yüzleşmeden vazgeçtin.');
+}
+function settleBattleEntry(dt){
+ if(!battleEntry||mode!=='battle-entry')return;
+ const {goal,mark}=battleEntry,g=guard.root.position;
+ const away=g.distanceTo(mark);
+ if(away>.016){
+  const to=Math.atan2(mark.x-g.x,mark.z-g.z);
+  guard.root.rotation.y=setTurn(guard.root.rotation.y,to,dt);
+  g.lerp(mark,Math.min(1,dt*.96/away));setClip(guard,'Walk');
+ }else{g.copy(mark);setClip(guard,'Guard');}
+ if(target||away>.016)return;
+ if(hero.root.position.distanceTo(goal)>.04){cancelBattleEntry();return;}
+ hero.root.rotation.y=setTurn(hero.root.rotation.y,Math.PI/2,dt);
+ guard.root.rotation.y=setTurn(guard.root.rotation.y,-Math.PI/2,dt);
+ const error=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+ if(error(hero.root.rotation.y,Math.PI/2)>.10||error(guard.root.rotation.y,-Math.PI/2)>.10)return;
+ hero.root.rotation.y=Math.PI/2;guard.root.rotation.y=-Math.PI/2;
+ battleEntry=null;updateBattle();
+}
 function updateBattle(){
  const b=state.battle;if(b.done){setClip(guard,b.win?'Gesture':'Idle');if(b.win){pick('çatışma');setClip(hero,'Idle');}else{state.battle=null;close();say('Geri çekildin. Diğer yollar açık.');}return;}
  dialog('Taktik sıra · set','Kıyı muhafızı',`Can ${b.hp}/5 · Muhafız ${b.enemy}/3 · Yakınlık ${b.guard-b.hero} adım. İki adım ilerleyip işaret kolunu çekersen dövüşmeden geçebilirsin.`,[['İlerle',()=>turn('move'),b.guard-b.hero<=1],['Vur',()=>turn('attack'),b.guard-b.hero!==1],['Savun',()=>turn('block')],['Kolu çek',()=>turn('lever'),b.hero<2],['Geri çekil',()=>turn('retreat')]],'battle');
 }
-function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);if(a==='attack')hero.gripAt=tick;const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
+function turn(a){if(battleEntry||!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);if(a==='attack')hero.gripAt=tick;const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=Math.PI/2;guard.root.rotation.y=-Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
 function restoreTurnBody(ch){for(const j of ch?.turnBones??[])if(j.applied){j.b.quaternion.copy(j.saved);j.applied=false;}}
 const turnQ=new T.Quaternion(),turnBasis=new T.Quaternion(),turnAxis=new T.Vector3(),worldUp=new T.Vector3(0,1,0);
 function turnBody(ch,plan){
@@ -115,7 +152,7 @@ function nearInteract(){const p=hero.root.position;let d=2.10,id=null;for(const 
 function select(x,z){const p=hero.root.position;if(hover==='mira'||hover==='camp'){const dx=p.x-x,dz=p.z-z,len=Math.hypot(dx,dz);if(len>1.03){x+=dx/len*.9;z+=dz/len*.9;}}remaining=path(p.x,p.z,x,z,state);target=remaining.shift()||null;if(!target){hover=null;say('Oraya yürünmüyor.');}}
 function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;if(cabin?.render(dt,innerWidth,innerHeight))return;if(atlas?.render(innerWidth,innerHeight))return;if(comparison?.render(dt,innerWidth,innerHeight))return;tick+=elapsed;
  let moved=0,turnStep=null,miraStep=null;
- if(active&&!mode&&target){
+ if(active&&(!mode||mode==='battle-entry')&&target){
   const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
   const next=remaining[0], yaw=Math.atan2(dx,dz), nextYaw=next?Math.atan2(next.x-target.x,next.z-target.z):undefined;
   const angleError=Math.abs(Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y)));
@@ -146,6 +183,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   }else{target=null;remaining=[];hover=null;moveSpeed=0;pace.v=0;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}
   }
  }else{moveSpeed=0;pace.v=0;pace.a*=Math.exp(-dt*15);pace.yawRate*=Math.exp(-dt*18);}
+ settleBattleEntry(dt);
  if(active&&!mode&&!target&&moved===0){const p=hero.root.position;p.y+=((stage.groundY(p.x,p.z)??p.y)-p.y)*(1-Math.exp(-dt*20));}
  if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
  const dialogue=mode==='mira'||mode==='camp', actingCue=dialogue?shotAt(tick-dialogStart,camera.aspect<.8,reduced):null;
@@ -163,7 +201,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   hero.root.rotation.y=turnStep?.yaw??setTurn(prevH,hh,dt);
  }else{
   updatePivot(miraPivot,dt,{allow:false});
-  if(!target||mode)updatePivot(heroPivot,dt,{allow:false});
+  if(!target||(mode&&mode!=='battle-entry'))updatePivot(heroPivot,dt,{allow:false});
  }
  mira.restIndex=advanceRest(mira.rest,dt,{active:active&&!dialogue&&mode!=='battle',reduced});
  guard.restIndex=advanceRest(guard.rest,dt,{active:active&&!mode,reduced});
@@ -171,8 +209,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(dialogue)setClip(hero,'Listen');
  else if(!target&&!mode&&hero.current!=='Idle')setClip(hero,'Idle');
  const guardCue=guardIdleCue(mode,guard.current,tick-guard.clipSince);
- if(guardCue.clip)setClip(guard,guardCue.clip);
- sound.ambience(tick,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
+ if(guardCue.clip&&mode!=='battle-entry')setClip(guard,guardCue.clip);
+ sound.ambience(tick,{x:hp.x,z:hp.z,angle,ferry:!!state.route,breeze:Math.sin(tick*.34)},dialogue,hp.z<-6.8);
  const enter=1-Math.exp(-dt*7);portraitLight.intensity+=((dialogue?5.20:0)-portraitLight.intensity)*enter;
  faceFill.intensity+=((dialogue?1.46:active?.62:0)-faceFill.intensity)*enter;
  faceFill.distance+=((dialogue?5:2.66)-faceFill.distance)*enter;
@@ -199,12 +237,12 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  updateFacialSurface(mira.face,dt,{target:targetScout,jaw:beat?.speaker.jaw,vowel:beat?.speaker.vowel,reduced});
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
- const strideTarget=active&&!mode&&target?smooth(moveSpeed/.68):0;
+ const strideTarget=active&&(!mode||mode==='battle-entry')&&target?smooth(moveSpeed/.68):0;
  strideWeight+=(strideTarget-strideWeight)*(1-Math.exp(-dt*(strideTarget>strideWeight?16:21)));
  let footPhase='none';
  if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
  else if(turnStep){feet?.pivot(turnStep);footPhase='pivot';strideDistance=0;strideWeight=0;}
- else if(target&&!mode){
+ else if(target&&(!mode||mode==='battle-entry')){
   const firstContact=walkData&&strideDistance>0&&strideDistance<.08;
   if(strideWeight>.012||firstContact){
    // World contact only at the very end of a route; the capture clock is unchanged.
@@ -235,7 +273,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  const fov=lensFor(camera.aspect);
  if(Math.abs(fov-camera.fov)>.01){camera.fov+=(fov-camera.fov)*(1-Math.exp(-elapsed*9));camera.updateProjectionMatrix();}
  if(!active){aim.set(1.5,.45,2.9);desired.set(15.5+Math.sin(tick*.15)*1.2,7.9,18.4+Math.cos(tick*.13)*1.15);}
- else if(mode==='battle'){
+ else if(mode==='battle'||mode==='battle-entry'){
   // View the lock from the plaza side. The seaward angle pointed straight
   // through the lintel and wheel, hiding both people during the actual choice.
   aim.set((hp.x+guard.root.position.x)*.5,.78,(hp.z+guard.root.position.z)*.5);
@@ -295,7 +333,7 @@ async function boot(){
  const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}
  renderer.domElement.addEventListener('pointerup',e=>{if(!active||mode||cabin?.active||e.button>0)return;pointer.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(pointer,camera);if(!ray.ray.intersectPlane(floor,hit))return;for(const [id,p] of Object.entries(points)){const test=new T.Vector3(p.x,id==='mira'?1.05:.05,p.z).project(camera);const d=Math.hypot(e.clientX-(test.x*.5+.5)*innerWidth,e.clientY-(-test.y*.5+.5)*innerHeight);if(d<(touch?31:26)){if(Math.hypot(hero.root.position.x-p.x,hero.root.position.z-p.z)<2.15)act(id);else{hover=id;select(p.x,p.z);}return;}}hover=null;select(hit.x,hit.z);});
  renderer.domElement.addEventListener('wheel',e=>{if(active&&!mode){zoom=T.MathUtils.clamp(zoom+e.deltaY*.0008,.72,1.3);e.preventDefault();}},{passive:false});
- addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
+ addEventListener('keydown',e=>{if(!active||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(mode==='battle-entry')cancelBattleEntry();else if(mode!=='battle')close();return;}if((e.key==='e'||e.key==='Enter')&&!mode&&nearInteract()){e.preventDefault();act(nearInteract());}if(e.key.toLowerCase()==='q'&&!mode)angle+=Math.PI/3;});
  $('routeToggle').onclick=()=>toggleTrail($('routeList').hidden);
  $('rotate').onclick=()=>angle+=Math.PI/3;$('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');$('mute').onclick=()=>{silent=!silent;sound.set(silent);try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{} $('mute').textContent='Ses · '+(silent?'Kapalı':'Açık');};
  comparison=createComparison(renderer);atlas=createAtlas(renderer);cabin=createCabin(renderer,player,sound);$('cabinStart').disabled=false;$('compareStart').disabled=false;$('atlasStart').disabled=false;
