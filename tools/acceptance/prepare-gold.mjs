@@ -16,6 +16,7 @@ for(const file of ['index.html','vite.config.js','package.json','web3d','tools/m
 symlinkSync(realpathSync(path.join(baseline,'node_modules')),path.join(build,'node_modules'));
 const game=path.join(build,'web3d','game.js');
 cpSync(path.join(repo,'gold','signal-data.json'),path.join(build,'web3d','gold-signal.json'));
+cpSync(path.join(repo,'gold','brace-data.json'),path.join(build,'web3d','gold-brace.json'));
 let s=readFileSync(game,'utf8');
 function once(from,to){if(s.split(from).length!==2)throw new Error('gold source anchor changed: '+from);s=s.replace(from,to);}
 once("const key='veyr-web3d-save-v1';","const key='veyr-gold-no-persistence';");
@@ -23,7 +24,7 @@ once("try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(r
 once("const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};","const save=()=>refresh();");
 once("try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}","silent=true; // Proof iframe does not change the player's audio preference.");
 once("try{localStorage.setItem('veyr-silent',silent?'1':'0');}catch{}","/* proof audio is local to this iframe */");
-once("import * as T from 'three';","import * as T from 'three';\nimport goldSignal from './gold-signal.json';");
+once("import * as T from 'three';","import * as T from 'three';\nimport goldSignal from './gold-signal.json';\nimport goldBrace from './gold-brace.json';");
 once("for(const c of [hero,mira,guard]){restorePortrait","restoreGoldSignal();\n for(const c of [hero,mira,guard]){restorePortrait");
 once("turnBody(hero,turnStep);turnBody(mira,miraStep);","turnBody(hero,turnStep);turnBody(mira,miraStep);applyGoldSignal();");
 const hook=readFileSync(path.join(repo,'gold','bridge.txt'),'utf8');

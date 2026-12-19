@@ -6,7 +6,7 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 
 // Refits the authored overlapping leather finger shells and preserves their UVs.
 // Runtime-only, reversible: original GLBs and animation clips are unchanged.
-export function prepareFingerRig(root){
+export function prepareFingerRig(root,{profile="default"}={}){
  if(rigCache.has(root))return rigCache.get(root);
  const hands=['L','R'].map(s=>root.getObjectByName('Hand'+s));
  if(hands.some(h=>!h))return null;
@@ -33,7 +33,7 @@ export function prepareFingerRig(root){
   });
   return {h,center,sign,ds};
  });
- const state={root,descriptors,counts:[]};rigCache.set(root,state);
+ const state={root,descriptors,counts:[],profile};rigCache.set(root,state);
  const addition=descriptors.flatMap(d=>d.ds.flatMap(x=>x.joints));
  addition.forEach((joint,index)=>joint.index=index);
  const bySkeleton=new Map();
@@ -46,7 +46,7 @@ export function prepareFingerRig(root){
    const p=m.geometry.getAttribute('position'),ids=m.geometry.getAttribute('skinIndex'),weights=m.geometry.getAttribute('skinWeight');
    if(!p||!ids||!weights)continue;
    const edits=[];
-   const geometryEdits=new Map();
+   const geometryEdits=new Map(),classified=new Map();
    // The production hands consist of a palm, a thumb and four disconnected,
    // overlapping 61-vertex finger shells. Identify shells by topology + dimensions,
    // never by an asset filename, and leave all other meshes alone.
@@ -77,8 +77,17 @@ export function prepareFingerRig(root){
      if(list.length===61&&xmax-xmin>=.012&&xmax-xmin<=.016&&lo>=.026&&hiDepth>=.077&&hiDepth<=.11){shells.push({list,x:(xmin+xmax)/2,lo,hiDepth});}
     }
     if(shells.length!==4)continue;
+    if(profile==='mira'){
+     // V28 Mira has one 77-vertex palm and a separate 103-vertex thumb shell.
+     // Reject coordinate-only fallback: it mixed the palm web between index and thumb,
+     // turning opposite sides of the same authored triangles under strong opposition.
+     const thumb=[...parts.values()].filter(list=>list.length===103&&list.every(i=>points.get(i).x*d.sign<-.010));
+     if(thumb.length!==1)continue;
+     for(const i of thumb[0])classified.set(i,0);
+    }
     shells.sort((a,b)=>a.x-b.x);
     for(const [digit,sh] of shells.entries())for(const j of sh.list){
+     if(profile==='mira')classified.set(j,digit+1);
      const p=points.get(j),u=smooth((-p.y-sh.lo)/(sh.hiDepth-sh.lo));
      const nx=sh.x+(p.x*d.sign-sh.x)*(1-.14*u)+(digit-1.5)*.0040*u;
      p.set(nx*d.sign,p.y-u*[.010,.013,.011,.007][digit],p.z+u*(.001+digit*.0012));
@@ -94,11 +103,13 @@ export function prepareFingerRig(root){
     }
     if(hw<.76||side<0||!freeSlots.length)continue;
     const d=descriptors[side];
+    if(profile==='mira'&&!classified.has(i))continue;
     v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).sub(d.center);
     const dx=v.x*d.sign,depth=-v.y;
-    if(Math.abs(dx)>.049||depth<.040||depth>.136||Math.abs(v.z)>.075)continue;
+    const depthMin=profile==='mira'&&classified.get(i)===0?.024:.040;
+    if(Math.abs(dx)>.049||depth<depthMin||depth>.136||Math.abs(v.z)>.075)continue;
     const newPoint=geometryEdits.get(i); if(newPoint)v.copy(newPoint.p);
-    const digit=newPoint?.digit??((dx<-.020&&depth<.073)?0:dx<-.010?1:dx<.002?2:dx<.014?3:4);
+    const digit=classified.get(i)??newPoint?.digit??((dx<-.020&&depth<.073)?0:dx<-.010?1:dx<.002?2:dx<.014?3:4);
     const mix=smooth((-v.y-(digit===0?.023:.043))/.032)*.93;
     if(mix<.019)continue;
     const chain=d.ds[digit];
@@ -149,11 +160,17 @@ export function articulateFingers(state,t,{walk=false,talk=false,npc=false,reduc
   // Sequential flexion: proximal pulls the finger toward the palm; middle
   // closes it; fingertip relaxes around the palm, not a uniform talon curve.
   const close=i===0?[.58,.37]:[1.07+.071*i,1.01+.038*i,.53+.043*i];
+  if(state.profile==='mira'&&i!==0){
+   // The ring knuckle on this fitted glove carries more stretch at full flex.
+   // Keep the index and distal curl strong; spread compression over middle/ring/little separately.
+   const [proximal,middle]=miraGripFlex[i-1];close[0]*=proximal;close[1]*=middle;
+  }
   for(const [n,j] of d.joints.entries()){
    j.bone.quaternion.copy(j.base).multiply(delta.setFromAxisAngle(j.axis,bend*[1,.68,.48][n]*(1-g)+close[n]*g));
    if(i===0&&n===0&&g>0)j.bone.quaternion.multiply(opposition.setFromAxisAngle(thumbTwist,.40*g*(side===0?-1:1)));
   }
  }
 }
+const miraGripFlex=[[1,1],[.85,.87],[.75,.77],[.85,.87]];
 const thumbTwist=new Vector3(0,1,0),opposition=new Quaternion();
 const delta=new Quaternion();

@@ -29,10 +29,13 @@ const location=process.argv[2]||'http://127.0.0.1:8890/prova/kabul/';
    await a(225);await p.waitForTimeout(120);
    assert.equal(await p.locator('#camera').textContent(),'İzometrik · %15 yakın');
    await choose('Diyaloğu kapat');await a(30);
-   if(isReduced){assert(await p.getByRole('button',{name:'El işareti'}).isDisabled());}
+   if(isReduced){assert(await p.getByRole('button',{name:'El işareti'}).isDisabled());assert(await p.getByRole('button',{name:'İzci’nin uzanışı'}).isDisabled());}
    else{
     await choose('El işareti');await a(30);await p.waitForTimeout(100);assert.equal(await p.locator('#mira').textContent(),'El işareti');
     await a(100);await p.waitForTimeout(100);assert.equal(await p.locator('#mira').textContent(),'Bekleme');
+    await choose('İzci’nin uzanışı');await a(50);await p.waitForTimeout(120);assert.equal(await p.locator('#scout').textContent(),'Uzanıyor');
+    assert.equal(await p.evaluate(()=>window.goldProof.braceApplied),10);
+    await a(100);await p.waitForTimeout(120);assert.equal(await p.evaluate(()=>window.goldProof.braceApplied),0);
    }
    assert.equal(await p.evaluate(()=>localStorage.getItem('veyr-web3d-save-v1')),'acceptance-sentinel');
    assert.equal(await p.evaluate(()=>localStorage.getItem('veyr-silent')),'unchanged');

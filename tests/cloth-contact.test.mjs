@@ -36,7 +36,7 @@ function deform(p,hem,sleeve,u){
     p.z+=hem*val(u,'Swing');p.x+=hem*val(u,'Side');
     const join=smooth(.015,.58,hem);
     if(join>.001){
-      const r=.065+(.085-.065)*join,q=p.clone();
+      const r=.065+(val(u,'HemRadius')-.065)*join,q=p.clone();
       projectCapsule(q,val(u,'A0'),val(u,'B0'),r,X);
       projectCapsule(q,val(u,'A1'),val(u,'B1'),r,neg);
       projectCapsule(q,val(u,'A0'),val(u,'B0'),r,X);

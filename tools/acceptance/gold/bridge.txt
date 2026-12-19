@@ -1,14 +1,19 @@
 // Built only into the isolated acceptance preview, never the public runtime.
-let lastProofSend=0, step='idle', signalAt=-100, signalBones=null;
+let lastProofSend=0, step='idle', signalAt=-100, signalBones=null, braceAt=-100, braceBones=null;
 const toneLeft=new T.Quaternion(),toneRight=new T.Quaternion();
-function restoreGoldSignal(){if(signalBones)for(const p of signalBones)if(p.applied){p.bone.quaternion.copy(p.back);p.applied=false;}}
+function restoreGoldSignal(){for(const bones of [signalBones,braceBones])if(bones)for(const p of bones)if(p.applied){p.bone.quaternion.copy(p.back);p.applied=false;}}
 function applyGoldSignal(){
- const age=tick-signalAt;
- if(age<0||age>goldSignal.times.at(-1)||mode||reduced)return;
- if(!signalBones)signalBones=Object.entries(goldSignal.channels).flatMap(([name,keys])=>{const bone=mira.root.getObjectByName(name);return bone?[{bone,keys,back:new T.Quaternion(),applied:false}]:[];});
- let i=0;while(i+1<goldSignal.times.length-1&&goldSignal.times[i+1]<age)i++;
- const frac=Math.max(0,Math.min(1,(age-goldSignal.times[i])/(goldSignal.times[i+1]-goldSignal.times[i])));
- for(const p of signalBones){p.back.copy(p.bone.quaternion);p.applied=true;
+ if(mode||reduced)return;
+ const build=(action,actor)=>Object.entries(action.channels).flatMap(([name,keys])=>{
+  const bone=actor.root.getObjectByName(name);return bone?[{bone,keys,back:new T.Quaternion(),applied:false}]:[];
+ });
+ if(tick-signalAt<=goldSignal.times.at(-1))apply(signalBones??=build(goldSignal,mira),goldSignal.times,tick-signalAt);
+ if(tick-braceAt<=goldBrace.times.at(-1)&&!target)apply(braceBones??=build(goldBrace,hero),goldBrace.times,tick-braceAt);
+}
+function apply(bones,times,age){
+ let i=0;while(i+1<times.length-1&&times[i+1]<age)i++;
+ const frac=Math.max(0,Math.min(1,(age-times[i])/(times[i+1]-times[i])));
+ for(const p of bones){p.back.copy(p.bone.quaternion);p.applied=true;
   toneLeft.fromArray(p.keys[i]);toneRight.fromArray(p.keys[i+1]);p.bone.quaternion.multiply(toneLeft.slerp(toneRight,frac));}
 }
 function reportProof(f){
@@ -20,12 +25,13 @@ function reportProof(f){
  frameParent.postMessage({kind:'veyr-gold-status',step,position:f.position,phase:f.footPhase,
   angle:torso,speed:f.speed,yawError:Number.isFinite(f.facing)?Math.abs(Math.atan2(Math.sin(f.facing-f.course),Math.cos(f.facing-f.course))):null,
   mode:f.mode,look:f.faceOptics,slip,recording:f.source,ready:!!hero,cameraFov:camera?.fov,actorClip:hero?.current,otherClip:mira?.current,
-  depth:camera?.position.distanceTo(look),signal:tick-signalAt<goldSignal.times.at(-1),reduced},location.origin);
+  depth:camera?.position.distanceTo(look),signal:tick-signalAt<goldSignal.times.at(-1),brace:tick-braceAt<goldBrace.times.at(-1)&&!target&&!mode&&!reduced,braceApplied:braceBones?.filter(x=>x.applied).length??0,reduced},location.origin);
 }
-const frameParent=window.parent,steps=new Set(['walk','stop','turn','talk','close','start','signal']);
+const frameParent=window.parent,steps=new Set(['walk','stop','turn','talk','close','start','signal','brace']);
 window.addEventListener('message',ev=>{
  if(ev.origin!==location.origin||ev.source!==frameParent||ev.data?.kind!=='veyr-gold-command'||!steps.has(ev.data.step)||!hero)return;
  const next=ev.data.step;
+ signalAt=-100;braceAt=-100;
  if(next==='start'){session();step='idle';return;}
  if(!active)session();
  if(next==='close'){close();step='idle';return;}
@@ -35,6 +41,7 @@ window.addEventListener('message',ev=>{
  if(next==='stop'){hover=null;target=null;remaining=[];moveSpeed=0;pace.v=0;setClip(hero,'Idle');}
  if(next==='turn'){hover=null;select(-.7,1.05);}
  if(next==='signal'){hover=null;signalAt=tick;}
+ if(next==='brace'&&!reduced){hover=null;target=null;remaining=[];moveSpeed=0;pace.v=0;setClip(hero,'Idle');braceAt=tick;}
  if(next==='talk'){hover='mira';select(points.mira.x,points.mira.z);}
 });
 function updateProof(){

@@ -10,6 +10,7 @@ const smooth=(a,b,n)=>{const x=clamp((n-a)/(b-a),0,1);return x*x*(3-2*x);};
 const damp=(dt,k)=>1-Math.exp(-dt*k);
 const span=V(),near=V(),difference=V(),fallbackL=new Vector3(1,0,0),fallbackR=new Vector3(-1,0,0);
 const contactName='aVeyrClothContact';
+const hemRadiusFor=name=>name==='Coat — navy waxed sailcloth'?.107:.085; // İzci shell only; Mira's cut needs the original clearance.
 
 export function projectCapsule(p,a,b,r,push=fallbackL){
   span.copy(b).sub(a);
@@ -48,7 +49,7 @@ attribute vec2 ${contactName};
 uniform vec3 uClothA0,uClothB0,uClothA1,uClothB1;
 uniform vec3 uClothCenter,uClothTorsoX,uClothTorsoY,uClothTorsoZ;
 uniform vec3 uClothFore0,uClothWrist0,uClothFore1,uClothWrist1;
-uniform float uClothLength,uClothSwing,uClothSide;
+uniform float uClothLength,uClothSwing,uClothSide,uClothHemRadius;
 vec3 veyrKeepOutside(vec3 p, vec3 a, vec3 b, float r, vec3 fallbackDir){
   vec3 d=b-a;
   float s=clamp(dot(p-a,d)/max(dot(d,d),0.000001),0.,1.);
@@ -82,7 +83,7 @@ if (hem>.002) {
   transformed.x+=hem*uClothSide;
   float join=smoothstep(.015,.58,hem);
   if(join>.001){
-    float radius=mix(.065,.085,join);
+    float radius=mix(.065,uClothHemRadius,join);
     vec3 q=veyrKeepOutside(transformed,uClothA0,uClothB0,radius,uClothTorsoX);
     q=veyrKeepOutside(q,uClothA1,uClothB1,radius,-uClothTorsoX);
     q=veyrKeepOutside(q,uClothA0,uClothB0,radius,uClothTorsoX);
@@ -104,7 +105,7 @@ function hooks(material,uniforms){
     Object.assign(s.uniforms,uniforms);
     s.vertexShader=operation+'\n'+s.vertexShader.replace('#include <skinning_vertex>',solve);
   };
-  material.customProgramCacheKey=()=> 'veyr-cloth-contact-v2';
+  material.customProgramCacheKey=()=> 'veyr-cloth-contact-v3';
   return material;
 }
 const uniform=(value)=>({value});
@@ -132,6 +133,7 @@ export function prepareClothRig(root){
       uClothCenter:uniform(V()),uClothTorsoX:uniform(V()),uClothTorsoY:uniform(V()),uClothTorsoZ:uniform(V()),
       uClothFore0:uniform(V()),uClothWrist0:uniform(V()),uClothFore1:uniform(V()),uClothWrist1:uniform(V()),
       uClothLength:uniform(.5),uClothSwing:uniform(0),uClothSide:uniform(0),
+      uClothHemRadius:uniform(hemRadiusFor(orig.name)),
     };
     m.material=hooks(physical,u);
     m.customDepthMaterial=hooks(new MeshDepthMaterial({

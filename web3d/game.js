@@ -97,7 +97,7 @@ function character(copy,tint,role){
  const rest=newRestSchedule(role),restActions=makeRestClips(m,{staticBreath:reduced}).map(c=>mixer.clipAction(c));
  scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
   const b=m.getObjectByName(n);return b?.parent?[{b,amount,family,saved:new T.Quaternion(),applied:false}]:[];
- });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m),portrait:preparePortrait(m,role==='mira'?{lidTravel:.0145}:{})};setClip(c,'Idle');return c;}
+ });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m,{profile:role==='mira'?'mira':'default'}),portrait:preparePortrait(m,role==='mira'?{lidTravel:.0145}:{})};setClip(c,'Idle');return c;}
 function spill(){physics.spill();}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
