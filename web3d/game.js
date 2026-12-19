@@ -9,8 +9,10 @@ import {createCabin} from './cabin.js';
 import {STEP,smooth} from './gait.mjs';
 import {playerFeet} from './player-feet.js';
 import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
+import {newPivot,updatePivot} from './pivot-turn.mjs';
+import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
-const pace=startMotion(),gaitProbe=new URLSearchParams(location.search).get('adim')==='1';
+const pace=startMotion(),heroPivot=newPivot(),miraPivot=newPivot(),gaitProbe=new URLSearchParams(location.search).get('adim')==='1';
 import Rapier from '@dimforge/rapier3d-compat';
 import {createWorld} from './world.js';
 import {actors,points,walkable,battlePoint,path} from './map.js';
@@ -22,7 +24,7 @@ const key='veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,walkData,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
@@ -61,12 +63,19 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=lensFor(camera
 function nearInteract(){const p=hero.root.position;let d=2.10,id=null;for(const [k,q] of Object.entries(points)){const kD=Math.hypot(q.x-p.x,q.z-p.z);if(kD<d&&!(k==='mira'&&state.outcome)){d=kD;id=k;}}return id;}
 function select(x,z){const p=hero.root.position;if(hover==='mira'||hover==='camp'){const dx=p.x-x,dz=p.z-z,len=Math.hypot(dx,dz);if(len>1.03){x+=dx/len*.9;z+=dz/len*.9;}}remaining=path(p.x,p.z,x,z,state);target=remaining.shift()||null;if(!target){hover=null;say('Oraya yürünmüyor.');}}
 function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),dt=Math.min(.085,elapsed);last=now;if(document.hidden)return;if(cabin?.render(dt,innerWidth,innerHeight))return;if(atlas?.render(innerWidth,innerHeight))return;if(comparison?.render(dt,innerWidth,innerHeight))return;tick+=elapsed;
- let moved=0;
+ let moved=0,turnStep=null,miraStep=null;
  if(active&&!mode&&target){
   const p=hero.root.position,dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
   const next=remaining[0], yaw=Math.atan2(dx,dz), nextYaw=next?Math.atan2(next.x-target.x,next.z-target.z):undefined;
+  const angleError=Math.abs(Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y)));
+  const steer=angleError>1.18?Math.max(.27,1-angleError*.24):1;
+  turnStep=walkData?updatePivot(heroPivot,dt,{heading:hero.root.rotation.y,target:yaw,allow:d>.08}):null;
+  if(turnStep){
+   hero.root.rotation.y=turnStep.yaw;course=yaw;moveSpeed=0;pace.v=0;pace.a=0;pace.yawRate=turnStep.sign*1.5;
+   setClip(hero,'Idle');
+  }else{
   moveSpeed=motionStep(pace,d+(next?1.0:0),dt,{limit:turnLimit(d,yaw,nextYaw)});
-  const travel=Math.min(d,Math.max(.105,moveSpeed)*dt*projectionFactor(yaw,hero.root.rotation.y));
+  const travel=Math.min(d,Math.max(.105,moveSpeed)*dt*projectionFactor(yaw,hero.root.rotation.y)*steer);
   const x=d<1e-5?target.x:p.x+dx/d*travel,z=d<1e-5?target.z:p.z+dz/d*travel;
   if(walkable(x,z,state)){
    p.x=x;p.z=z;groundNormal=stage.groundY(x,z)??0;p.y+=(groundNormal-p.y)*(1-Math.exp(-dt*22));
@@ -84,6 +93,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
     if(walkData)hero.clips.Walk.time=((strideDistance%(2*STEP))/(2*STEP))*strideDuration;
    }
   }else{target=null;remaining=[];hover=null;moveSpeed=0;pace.v=0;setClip(hero,'Idle');say('Engel var · geçide doğru yürü.');}
+  }
  }else{moveSpeed=0;pace.v=0;pace.a*=Math.exp(-dt*15);pace.yawRate*=Math.exp(-dt*18);}
  if(active&&!mode&&!target&&moved===0){const p=hero.root.position;p.y+=((stage.groundY(p.x,p.z)??p.y)-p.y)*(1-Math.exp(-dt*20));}
  if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
@@ -91,26 +101,46 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  const hp=hero.root.position,mp=mira.root.position;
  const dx=hp.x-mp.x,dz=hp.z-mp.z,len=Math.hypot(dx,dz);
  const vx=len>.20?dx/len:.34,vz=len>.20?dz/len:.94;
- if(dialogue){mira.root.rotation.y=setTurn(mira.root.rotation.y,Math.atan2(vx,vz),dt);
- hero.root.rotation.y=setTurn(hero.root.rotation.y,Math.atan2(-vx,-vz),dt);}
+ if(dialogue){
+  const mh=Math.atan2(vx,vz),hh=Math.atan2(-vx,-vz);
+  const prevM=mira.root.rotation.y,prevH=hero.root.rotation.y;
+  if(walkData){
+   miraStep=updatePivot(miraPivot,dt,{heading:prevM,target:mh});
+   turnStep=updatePivot(heroPivot,dt,{heading:prevH,target:hh});
+  }
+  mira.root.rotation.y=miraStep?.yaw??setTurn(prevM,mh,dt);
+  hero.root.rotation.y=turnStep?.yaw??setTurn(prevH,hh,dt);
+ }else{
+  updatePivot(miraPivot,dt,{allow:false});
+  if(!target||mode)updatePivot(heroPivot,dt,{allow:false});
+ }
  setClip(mira,shot?.play??'Idle');if(dialogue)setClip(hero,'Listen');
  sound.ambience(tick,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
  const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?6.6:0)-portraitLight.intensity)*enter;
  faceFill.intensity+=((dialogue?2.0:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
- feet?.restore();
- for(const c of [hero,mira,guard])c?.mixer.update(dt);
+ feet?.restore();miraFeet?.restore();
+ for(const c of [hero,mira,guard]){restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
+ if(hero.mocap||mira.mocap){
+  const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
+  const slope=near!=null&&far!=null?(far-near)/.24:0;
+  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
+  changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!miraStep,reduced,turn:miraStep?.sign??0});
+ }
+ if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
+
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.68):0;
  strideWeight+=(strideTarget-strideWeight)*(1-Math.exp(-dt*(strideTarget>strideWeight?16:21)));
  let footPhase='none';
  if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
+ else if(turnStep){feet?.pivot(turnStep);footPhase='pivot';strideDistance=0;strideWeight=0;}
  else if(target&&!mode){if(strideWeight>.012){feet?.update(strideDistance,strideWeight,course,true);footPhase='walk';}}
  else{
   if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
   strideDistance=0;strideWeight=0;
  }
  if(gaitProbe)window.__veyrGait={position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u},mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
@@ -143,6 +173,11 @@ async function boot(){
  hero=character(player,null);mira=character(model,null);guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;contacts=[hero.root.position,mira.root.position,guard.root.position];
  walkData=(!reduced&&new URLSearchParams(location.search).get('yuruyus')!=='eski')?capturedWalk(hero.root):null;
  if(walkData)hero.clips.Walk=hero.mixer.clipAction(walkData.clip);
+ if(walkData)miraFeet=playerFeet(mira.root,(x,z)=>stage.groundY(x,z),null,{human:true});
+ if(walkData)void createMotionBank(new URL('/prova/mocap-rig/data/',location.href)).then(bank=>{
+  hero.mocap=attachMotionLayer(hero.root,'izci',bank);mira.mocap=attachMotionLayer(mira.root,'mira',bank);
+  $('load').textContent=bank.count+' insan kaydı · yön ve zemin eşleşmesi açık';
+ }).catch(()=>{});
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10),{human:!!walkData});
  engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
  const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}

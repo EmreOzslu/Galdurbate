@@ -1,0 +1,1053 @@
+{
+  "source": "https://mocap.cs.cmu.edu/",
+  "conversion": "https://mocap.cs.cmu.edu/resources.php",
+  "terms": "https://mocap.cs.cmu.edu/",
+  "mirror": "https://github.com/una-dinosauria/cmu-mocap",
+  "commit": "09a07f54f3bbb58797325f009282d0b2048a2871",
+  "clips": [
+    {
+      "id": "143_38",
+      "category": "turn",
+      "label": "Walk Digital 8",
+      "path": "data/143/143_38.bvh",
+      "blob": "c543ae010893ed57a6c44eae9f32474e8be2fc5c",
+      "size": 991316,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/143/143_38.bvh"
+    },
+    {
+      "id": "133_24",
+      "category": "turn",
+      "label": "Walk ZigZag",
+      "path": "data/133/133_24.bvh",
+      "blob": "2e19dd3beac2fb2b547d467eb3fcb7b56da04fe9",
+      "size": 716623,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/133/133_24.bvh"
+    },
+    {
+      "id": "113_05",
+      "category": "turn",
+      "label": "Walk digital 8",
+      "path": "data/113/113_05.bvh",
+      "blob": "58f9c4587497b33461118c02e84800d28fbfb8ca",
+      "size": 2016505,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/113/113_05.bvh"
+    },
+    {
+      "id": "104_27",
+      "category": "turn",
+      "label": "RegularWalkRightAngleTurns",
+      "path": "data/104/104_27.bvh",
+      "blob": "cfe02a0f54be2f91ae04ec979fef5e0649b6a94d",
+      "size": 1825819,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_27.bvh"
+    },
+    {
+      "id": "104_32",
+      "category": "turn",
+      "label": "SternWalkRightAngleTurns",
+      "path": "data/104/104_32.bvh",
+      "blob": "7695b7d5891beacce74a817479e23d6e3047fd4e",
+      "size": 1187682,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_32.bvh"
+    },
+    {
+      "id": "104_39",
+      "category": "turn",
+      "label": "SlowWalkRightAngleTurns",
+      "path": "data/104/104_39.bvh",
+      "blob": "8f6f5121e768fec16039fd86b962ebba28bad5bc",
+      "size": 2415703,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_39.bvh"
+    },
+    {
+      "id": "104_46",
+      "category": "turn",
+      "label": "AttitudeWalkRightAngleTurns",
+      "path": "data/104/104_46.bvh",
+      "blob": "bae3a9038ff31264f1f96d09d733802bc8196e12",
+      "size": 2091072,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_46.bvh"
+    },
+    {
+      "id": "69_13",
+      "category": "turn",
+      "label": "walk, turn in place (repeated)",
+      "path": "data/069/69_13.bvh",
+      "blob": "62d94a1b0165d3ea0dde1b1ff370e69042424cc4",
+      "size": 3569372,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_13.bvh"
+    },
+    {
+      "id": "69_14",
+      "category": "turn",
+      "label": "walk, turn in place (repeated)",
+      "path": "data/069/69_14.bvh",
+      "blob": "8cf2fe952cf8ec6c676649edb2ec4a32e2f9d9fb",
+      "size": 3701060,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_14.bvh"
+    },
+    {
+      "id": "69_15",
+      "category": "turn",
+      "label": "walk, turn in place (repeated)",
+      "path": "data/069/69_15.bvh",
+      "blob": "1b3d678c5089dec3b921e4deb26495bb5650534b",
+      "size": 3382846,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_15.bvh"
+    },
+    {
+      "id": "69_20",
+      "category": "turn",
+      "label": "walk forward 90 degree right turn",
+      "path": "data/069/69_20.bvh",
+      "blob": "b5a7cca49ea88b5e18a7fa20bdf10046b080ffca",
+      "size": 413852,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_20.bvh"
+    },
+    {
+      "id": "69_21",
+      "category": "turn",
+      "label": "walk forward 90 degree right turn",
+      "path": "data/069/69_21.bvh",
+      "blob": "7a835ea30619dd0da4c1d3d742e5f75c13715f44",
+      "size": 458786,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_21.bvh"
+    },
+    {
+      "id": "69_22",
+      "category": "turn",
+      "label": "walk forward 90 degree right turn",
+      "path": "data/069/69_22.bvh",
+      "blob": "a472d564065ae45a7be44d39333e3fbbc679faa9",
+      "size": 375718,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_22.bvh"
+    },
+    {
+      "id": "69_23",
+      "category": "turn",
+      "label": "walk forward 90 degree right turn",
+      "path": "data/069/69_23.bvh",
+      "blob": "4e17d1658143117a5e31f7431c708cc51d54d8d0",
+      "size": 422621,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_23.bvh"
+    },
+    {
+      "id": "69_24",
+      "category": "turn",
+      "label": "walk forward 90 degree left turn",
+      "path": "data/069/69_24.bvh",
+      "blob": "d30151374043b0bd22337a5ed0a7c52bbb4e1cd0",
+      "size": 323046,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_24.bvh"
+    },
+    {
+      "id": "38_04",
+      "category": "turn",
+      "label": "walk around, frequent turns, cyclic walk along a line",
+      "path": "data/038/38_04.bvh",
+      "blob": "89c28625f88df74350464956a6402a69fce9ba62",
+      "size": 6523680,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/038/38_04.bvh"
+    },
+    {
+      "id": "36_02",
+      "category": "turn",
+      "label": "walk forward, turn around, walk back",
+      "path": "data/036/36_02.bvh",
+      "blob": "471c2e3218cff79e4b303572a29d3c0e342fcd2e",
+      "size": 3205047,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_02.bvh"
+    },
+    {
+      "id": "36_03",
+      "category": "turn",
+      "label": "walk forward, turn around, walk back",
+      "path": "data/036/36_03.bvh",
+      "blob": "2d71697e9f1af939df3d3b2c20bd8327f7b96911",
+      "size": 2894186,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_03.bvh"
+    },
+    {
+      "id": "36_09",
+      "category": "turn",
+      "label": "walk forward, turn around, walk back",
+      "path": "data/036/36_09.bvh",
+      "blob": "a24fd4ccf3b6182121c3a0bfa96b60912db08bf0",
+      "size": 2904792,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_09.bvh"
+    },
+    {
+      "id": "16_11",
+      "category": "turn",
+      "label": "walk, veer left",
+      "path": "data/016/16_11.bvh",
+      "blob": "54f3457af43aecd3046e4304f57115946eb922a8",
+      "size": 401781,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/016/16_11.bvh"
+    },
+    {
+      "id": "16_12",
+      "category": "turn",
+      "label": "walk, veer left",
+      "path": "data/016/16_12.bvh",
+      "blob": "63ea86233f395c47fb3a2120967eb3111c1af255",
+      "size": 332509,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/016/16_12.bvh"
+    },
+    {
+      "id": "16_13",
+      "category": "turn",
+      "label": "walk, veer right",
+      "path": "data/016/16_13.bvh",
+      "blob": "bf4b47ae3a84a75abcdb8b1c7bb810fec117e9d5",
+      "size": 335349,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/016/16_13.bvh"
+    },
+    {
+      "id": "16_14",
+      "category": "turn",
+      "label": "walk, veer right",
+      "path": "data/016/16_14.bvh",
+      "blob": "32e6cc79a9c679424d69ceb52378b19efe772166",
+      "size": 358995,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/016/16_14.bvh"
+    },
+    {
+      "id": "16_17",
+      "category": "turn",
+      "label": "walk, 90-degree left turn",
+      "path": "data/016/16_17.bvh",
+      "blob": "feb6407c79e31f3473f992e2b91c2865f3637b2c",
+      "size": 390154,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/016/16_17.bvh"
+    },
+    {
+      "id": "143_02",
+      "category": "start-stop",
+      "label": "Run to Stop",
+      "path": "data/143/143_02.bvh",
+      "blob": "6ca4f4b3dea61fbe9e50fd11f5c95458127f3322",
+      "size": 161812,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/143/143_02.bvh"
+    },
+    {
+      "id": "143_03",
+      "category": "start-stop",
+      "label": "Start to Run",
+      "path": "data/143/143_03.bvh",
+      "blob": "6ceb2749f2e4adad66aad03afaa3a70b72159e95",
+      "size": 184528,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/143/143_03.bvh"
+    },
+    {
+      "id": "131_01",
+      "category": "start-stop",
+      "label": "Start Walk Stop",
+      "path": "data/131/131_01.bvh",
+      "blob": "424c164e53c2191b193e8d6ab8290e8cf05f4818",
+      "size": 755317,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_01.bvh"
+    },
+    {
+      "id": "131_02",
+      "category": "start-stop",
+      "label": "Start Walk Stop",
+      "path": "data/131/131_02.bvh",
+      "blob": "16b058f8eed70c577510d05186729815c4147bd5",
+      "size": 946755,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_02.bvh"
+    },
+    {
+      "id": "131_09",
+      "category": "start-stop",
+      "label": "Start Walk Left",
+      "path": "data/131/131_09.bvh",
+      "blob": "ad27fee8dab6dc920516721aa79535acbbfc34c5",
+      "size": 1741915,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_09.bvh"
+    },
+    {
+      "id": "131_10",
+      "category": "start-stop",
+      "label": "Start Walk Left",
+      "path": "data/131/131_10.bvh",
+      "blob": "05f01b534f817e0cbd1ab152a61ab5e241d2c0a6",
+      "size": 1354818,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_10.bvh"
+    },
+    {
+      "id": "131_11",
+      "category": "start-stop",
+      "label": "Start Walk Left",
+      "path": "data/131/131_11.bvh",
+      "blob": "ee9472db82edda0215a60c016ad4d022518de0f6",
+      "size": 888595,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_11.bvh"
+    },
+    {
+      "id": "131_12",
+      "category": "start-stop",
+      "label": "Start Walk Right",
+      "path": "data/131/131_12.bvh",
+      "blob": "41283b7e83017c6afd7f88d3e969c626958a9864",
+      "size": 582557,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/131/131_12.bvh"
+    },
+    {
+      "id": "128_05",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/128/128_05.bvh",
+      "blob": "26060b01628a1ffa85562ecf2008be53ab095146",
+      "size": 161719,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/128/128_05.bvh"
+    },
+    {
+      "id": "128_06",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/128/128_06.bvh",
+      "blob": "7dd3018fba88be3c27cf23c7ffda5736cc738d5a",
+      "size": 152699,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/128/128_06.bvh"
+    },
+    {
+      "id": "128_07",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/128/128_07.bvh",
+      "blob": "cba85b411b08fc1a1b6e08be944d648e04f004e1",
+      "size": 262599,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/128/128_07.bvh"
+    },
+    {
+      "id": "128_08",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/128/128_08.bvh",
+      "blob": "db2aaf146d0ff0e54a5903674ae255604e3d8178",
+      "size": 250973,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/128/128_08.bvh"
+    },
+    {
+      "id": "127_05",
+      "category": "start-stop",
+      "label": "Run to Quick Stop",
+      "path": "data/127/127_05.bvh",
+      "blob": "a840db01c7cb300556fdd9ea3e654b504ea3f63e",
+      "size": 296071,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_05.bvh"
+    },
+    {
+      "id": "127_17",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/127/127_17.bvh",
+      "blob": "cb4bc7f05389de5c2b46d7f13c8912656f35af42",
+      "size": 293059,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_17.bvh"
+    },
+    {
+      "id": "127_18",
+      "category": "start-stop",
+      "label": "Run Stop Run",
+      "path": "data/127/127_18.bvh",
+      "blob": "14c53e99344b222ab1ba9e4e972ccbe8de27a549",
+      "size": 302236,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_18.bvh"
+    },
+    {
+      "id": "127_19",
+      "category": "start-stop",
+      "label": "Run Quick Stop Run",
+      "path": "data/127/127_19.bvh",
+      "blob": "965d6ba5003789903a739ce2280ec600aa946836",
+      "size": 338178,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_19.bvh"
+    },
+    {
+      "id": "127_20",
+      "category": "start-stop",
+      "label": "Run Quick Stop Run",
+      "path": "data/127/127_20.bvh",
+      "blob": "51b6a03c607e443c284eb7e89bcf7626d74ddc25",
+      "size": 277331,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_20.bvh"
+    },
+    {
+      "id": "104_06",
+      "category": "start-stop",
+      "label": "StartJog",
+      "path": "data/104/104_06.bvh",
+      "blob": "a41342158836511fb426afb970c9df6209d15a6a",
+      "size": 258853,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_06.bvh"
+    },
+    {
+      "id": "104_08",
+      "category": "start-stop",
+      "label": "StartJog",
+      "path": "data/104/104_08.bvh",
+      "blob": "9a305853d0c0681efeb423118206a217e7d4cf28",
+      "size": 241335,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_08.bvh"
+    },
+    {
+      "id": "104_09",
+      "category": "start-stop",
+      "label": "JogStop",
+      "path": "data/104/104_09.bvh",
+      "blob": "aaf65199692f1fd9d9d113c7ca63d9df6d2c42f3",
+      "size": 267844,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_09.bvh"
+    },
+    {
+      "id": "141_32",
+      "category": "sidestep",
+      "label": "Walk Sideways, Cross Legs",
+      "path": "data/141/141_32.bvh",
+      "blob": "a1f5e13edabe939563c3b5afb991e26c8036dda3",
+      "size": 678955,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/141/141_32.bvh"
+    },
+    {
+      "id": "141_33",
+      "category": "sidestep",
+      "label": "Walk Sideways, Foot to Foot",
+      "path": "data/141/141_33.bvh",
+      "blob": "5c3544e599d012f2d9f9a46f025c883958b963e1",
+      "size": 805752,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/141/141_33.bvh"
+    },
+    {
+      "id": "136_03",
+      "category": "sidestep",
+      "label": "Walk Backwards Bent Forward",
+      "path": "data/136/136_03.bvh",
+      "blob": "78ef6b40602758f88bec36a411e7260c64d56507",
+      "size": 902210,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_03.bvh"
+    },
+    {
+      "id": "136_04",
+      "category": "sidestep",
+      "label": "Walk Backwards Bent Forward",
+      "path": "data/136/136_04.bvh",
+      "blob": "dde46bb5a8af6d2b92194841b157d72e2702171a",
+      "size": 959296,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_04.bvh"
+    },
+    {
+      "id": "136_07",
+      "category": "sidestep",
+      "label": "Walk Backward on Toes Bent Forward",
+      "path": "data/136/136_07.bvh",
+      "blob": "b141a50c097e8099187fd492432b5d8286a89da3",
+      "size": 830615,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_07.bvh"
+    },
+    {
+      "id": "136_08",
+      "category": "sidestep",
+      "label": "Walk Backward on Toes Bent Forward",
+      "path": "data/136/136_08.bvh",
+      "blob": "19adcbd85bdd4152b4bd1e1ccfeda3f49a804550",
+      "size": 1001298,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_08.bvh"
+    },
+    {
+      "id": "136_11",
+      "category": "sidestep",
+      "label": "Walk Backwards Crouched",
+      "path": "data/136/136_11.bvh",
+      "blob": "2078b74c261e66b02dd5c186fd5bb43f51b49897",
+      "size": 1092261,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_11.bvh"
+    },
+    {
+      "id": "127_13",
+      "category": "sidestep",
+      "label": "Run Side Step Left",
+      "path": "data/127/127_13.bvh",
+      "blob": "e95bad5935fa49976393048641d95ecf4aeb8818",
+      "size": 144927,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_13.bvh"
+    },
+    {
+      "id": "127_14",
+      "category": "sidestep",
+      "label": "Run Side Step Right",
+      "path": "data/127/127_14.bvh",
+      "blob": "0b80a0d67547dc3f406b5ec597593dc5aa1d5cfb",
+      "size": 119033,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/127/127_14.bvh"
+    },
+    {
+      "id": "113_17",
+      "category": "sidestep",
+      "label": "Walk sideway",
+      "path": "data/113/113_17.bvh",
+      "blob": "b71feeffe1ca15c07e6824e8a63462e9449fe8c6",
+      "size": 1413756,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/113/113_17.bvh"
+    },
+    {
+      "id": "111_01",
+      "category": "sidestep",
+      "label": "Walk backwards",
+      "path": "data/111/111_01.bvh",
+      "blob": "90ccf5b129ffa6bd26e063cdb262141cc7c9b905",
+      "size": 760497,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_01.bvh"
+    },
+    {
+      "id": "111_26",
+      "category": "sidestep",
+      "label": "Walk sideways",
+      "path": "data/111/111_26.bvh",
+      "blob": "4148e7e86b7a33225129eb4465f13328b2915e05",
+      "size": 2076450,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_26.bvh"
+    },
+    {
+      "id": "76_09",
+      "category": "sidestep",
+      "label": "walking backwards",
+      "path": "data/076/76_09.bvh",
+      "blob": "e615c82e72843d70ffbe0c0bb212d38d41975039",
+      "size": 1206113,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/076/76_09.bvh"
+    },
+    {
+      "id": "69_34",
+      "category": "sidestep",
+      "label": "walk backwards and turn",
+      "path": "data/069/69_34.bvh",
+      "blob": "6ccc6ea13a5a2058bdf2bcf02b3f0042f27ed434",
+      "size": 3581299,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_34.bvh"
+    },
+    {
+      "id": "69_35",
+      "category": "sidestep",
+      "label": "walk backwards and turn",
+      "path": "data/069/69_35.bvh",
+      "blob": "82b5ada74477e1df3f9c64a2140bc838c760ab78",
+      "size": 3099400,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_35.bvh"
+    },
+    {
+      "id": "69_36",
+      "category": "sidestep",
+      "label": "walk backwards and turn",
+      "path": "data/069/69_36.bvh",
+      "blob": "4846c0e4491df3c72489297edde80d2209794dff",
+      "size": 3465833,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_36.bvh"
+    },
+    {
+      "id": "69_37",
+      "category": "sidestep",
+      "label": "walk backwards and turn",
+      "path": "data/069/69_37.bvh",
+      "blob": "d6f4f8e8fecbd3b546b9b39e7258e624255bd60d",
+      "size": 3249773,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/069/69_37.bvh"
+    },
+    {
+      "id": "136_05",
+      "category": "balance",
+      "label": "Walk on Toes Bent Forward",
+      "path": "data/136/136_05.bvh",
+      "blob": "1b748673624332e28f494472a01cda37d62729dc",
+      "size": 770460,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_05.bvh"
+    },
+    {
+      "id": "136_06",
+      "category": "balance",
+      "label": "Walk on Toes Bent Forward",
+      "path": "data/136/136_06.bvh",
+      "blob": "d56e74876839e7c911e3d0ae7caf4ac9483dbb24",
+      "size": 709667,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_06.bvh"
+    },
+    {
+      "id": "136_09",
+      "category": "balance",
+      "label": "Walk Crouched",
+      "path": "data/136/136_09.bvh",
+      "blob": "da8401a35739fdda93f15c3ef48390f496a9369e",
+      "size": 858754,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_09.bvh"
+    },
+    {
+      "id": "136_10",
+      "category": "balance",
+      "label": "Walk Crouched",
+      "path": "data/136/136_10.bvh",
+      "blob": "b9b1836613ad50916007e50a5fe76a8c08ae0932",
+      "size": 1020313,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_10.bvh"
+    },
+    {
+      "id": "136_12",
+      "category": "balance",
+      "label": "Walk Backwards Crouched",
+      "path": "data/136/136_12.bvh",
+      "blob": "046ce085a4d03043b1fe9ad6cb3b7ee354b5a26c",
+      "size": 995050,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/136/136_12.bvh"
+    },
+    {
+      "id": "132_35",
+      "category": "balance",
+      "label": "Walk Leaning To The Right",
+      "path": "data/132/132_35.bvh",
+      "blob": "70db5eef092c5787beab80b8b23372cf07567a6d",
+      "size": 949332,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_35.bvh"
+    },
+    {
+      "id": "132_36",
+      "category": "balance",
+      "label": "Walk Leaning To The Right",
+      "path": "data/132/132_36.bvh",
+      "blob": "2bbef24cb1aa18aa12da937f14bf0bfeb5a4099a",
+      "size": 2934769,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_36.bvh"
+    },
+    {
+      "id": "132_42",
+      "category": "balance",
+      "label": "Walk Swinging Shoulders",
+      "path": "data/132/132_42.bvh",
+      "blob": "177d2867277d8dbbf3205b401031e90aa859150f",
+      "size": 521951,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_42.bvh"
+    },
+    {
+      "id": "132_43",
+      "category": "balance",
+      "label": "Walk Swinging Shoulders",
+      "path": "data/132/132_43.bvh",
+      "blob": "10991022392ea7440eec769cdd5a23735c52cb89",
+      "size": 606448,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_43.bvh"
+    },
+    {
+      "id": "132_44",
+      "category": "balance",
+      "label": "Walk Swinging Shoulders",
+      "path": "data/132/132_44.bvh",
+      "blob": "1c0f91828f91b9f81ad02b78ddcfc424b293b99d",
+      "size": 3915719,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_44.bvh"
+    },
+    {
+      "id": "36_01",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/036/36_01.bvh",
+      "blob": "60f16b0df2a49f63fde707d1b0236f4fe0b32ace",
+      "size": 419805,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_01.bvh"
+    },
+    {
+      "id": "36_04",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/036/36_04.bvh",
+      "blob": "4cd079ff5f1e7b22132784860af97110d3fa39f5",
+      "size": 2801401,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_04.bvh"
+    },
+    {
+      "id": "36_05",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/036/36_05.bvh",
+      "blob": "6e4d1976c75ebfca74929d89505a2802286c52a4",
+      "size": 3150453,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_05.bvh"
+    },
+    {
+      "id": "36_06",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/036/36_06.bvh",
+      "blob": "031a189c25765e9c06342642055ecc8fdfcce662",
+      "size": 2928093,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_06.bvh"
+    },
+    {
+      "id": "36_07",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/036/36_07.bvh",
+      "blob": "a06c7fdc343710734b24dbfb88157aaba0e96e98",
+      "size": 2825959,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/036/36_07.bvh"
+    },
+    {
+      "id": "03_01",
+      "category": "balance",
+      "label": "walk on uneven terrain",
+      "path": "data/003/03_01.bvh",
+      "blob": "ca960d6b4ca3dccf51a5b2399c74c74fabab4109",
+      "size": 328485,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/003/03_01.bvh"
+    },
+    {
+      "id": "144_34",
+      "category": "walk",
+      "label": "Walking001",
+      "path": "data/144/144_34.bvh",
+      "blob": "ce3762b9f226d4a731c76ca173f471c389ceaf88",
+      "size": 3523295,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_34.bvh"
+    },
+    {
+      "id": "132_40",
+      "category": "walk",
+      "label": "Walk With Stiff Arms",
+      "path": "data/132/132_40.bvh",
+      "blob": "d5bad5ae99903e32e65d05f7900145be7a7e315a",
+      "size": 635100,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_40.bvh"
+    },
+    {
+      "id": "132_41",
+      "category": "walk",
+      "label": "Walk With Stiff Arms",
+      "path": "data/132/132_41.bvh",
+      "blob": "f1eba62c00864d9fd7d884dde8da91fa7b82ad42",
+      "size": 4766336,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_41.bvh"
+    },
+    {
+      "id": "132_48",
+      "category": "walk",
+      "label": "Walk Slow",
+      "path": "data/132/132_48.bvh",
+      "blob": "735f88372d408c5a24a0513c3eb3b9c9dfc8280f",
+      "size": 1216158,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_48.bvh"
+    },
+    {
+      "id": "132_49",
+      "category": "walk",
+      "label": "Walk Slow",
+      "path": "data/132/132_49.bvh",
+      "blob": "33db42caf65ac83f2d6689cfb78b8503a03077be",
+      "size": 1307614,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_49.bvh"
+    },
+    {
+      "id": "132_50",
+      "category": "walk",
+      "label": "Walk Slow",
+      "path": "data/132/132_50.bvh",
+      "blob": "d6ddc3a8ab64a5fb9e5d9ead6b0c8573c4ec8696",
+      "size": 1600116,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/132/132_50.bvh"
+    },
+    {
+      "id": "111_34",
+      "category": "walk",
+      "label": "Walk",
+      "path": "data/111/111_34.bvh",
+      "blob": "a7962e9ea048e8328afc380adc3fd9e397e67b87",
+      "size": 1394976,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_34.bvh"
+    },
+    {
+      "id": "111_35",
+      "category": "walk",
+      "label": "Walk",
+      "path": "data/111/111_35.bvh",
+      "blob": "fa399779a22d48874df47d9d4e73d6344e736674",
+      "size": 1146975,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_35.bvh"
+    },
+    {
+      "id": "105_03",
+      "category": "walk",
+      "label": "Walk8",
+      "path": "data/105/105_03.bvh",
+      "blob": "d54039731a9d00d3f8f52dcdb597651637730027",
+      "size": 1419705,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/105/105_03.bvh"
+    },
+    {
+      "id": "105_10",
+      "category": "walk",
+      "label": "SlowWalk",
+      "path": "data/105/105_10.bvh",
+      "blob": "f5cbde8513648a4a3e8f0e82896c3e1771532ef5",
+      "size": 2397355,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/105/105_10.bvh"
+    },
+    {
+      "id": "105_27",
+      "category": "walk",
+      "label": "SlowWalk",
+      "path": "data/105/105_27.bvh",
+      "blob": "47d85d1ebdee770e9f0e9bdd3709b6e7028c588c",
+      "size": 2186797,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/105/105_27.bvh"
+    },
+    {
+      "id": "104_35",
+      "category": "walk",
+      "label": "SlowWalk",
+      "path": "data/104/104_35.bvh",
+      "blob": "b7533fd666f7d78c4ac7091fd423068428d72a3f",
+      "size": 805699,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/104/104_35.bvh"
+    },
+    {
+      "id": "91_04",
+      "category": "walk",
+      "label": "Walking",
+      "path": "data/091/91_04.bvh",
+      "blob": "230340e7ab8d22ba4a0bd62d2d1fbe47adeea0d4",
+      "size": 1645235,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/091/91_04.bvh"
+    },
+    {
+      "id": "81_03",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/081/81_03.bvh",
+      "blob": "b2a150d1c0066211c52fcbfd5883afb392b22ccf",
+      "size": 814067,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/081/81_03.bvh"
+    },
+    {
+      "id": "55_04",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/055/55_04.bvh",
+      "blob": "81e5b5f4c87a2e05b42e7f1a21c698996aae9253",
+      "size": 398933,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/055/55_04.bvh"
+    },
+    {
+      "id": "49_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/049/49_01.bvh",
+      "blob": "c19560b4554095bcf73afdcf8eacbad8eb7bf1c1",
+      "size": 494610,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/049/49_01.bvh"
+    },
+    {
+      "id": "46_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/046/46_01.bvh",
+      "blob": "2af45af7170fbab2ef00301de57d3180d73b9229",
+      "size": 471530,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/046/46_01.bvh"
+    },
+    {
+      "id": "45_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/045/45_01.bvh",
+      "blob": "f6be7b2d5fbb8dfdc048e7ebd587691d764b074c",
+      "size": 349723,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/045/45_01.bvh"
+    },
+    {
+      "id": "43_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/043/43_01.bvh",
+      "blob": "4b12a6dfcb496ef95fd724ddaa1dc94dbb17edcd",
+      "size": 318205,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/043/43_01.bvh"
+    },
+    {
+      "id": "39_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_01.bvh",
+      "blob": "73a3d500dccb54ce42fc1af3c7c4abae1aa28aa8",
+      "size": 289445,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_01.bvh"
+    },
+    {
+      "id": "39_02",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_02.bvh",
+      "blob": "bd132799f5bee06dd597b80c5120d7856bb4dce8",
+      "size": 305531,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_02.bvh"
+    },
+    {
+      "id": "39_03",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_03.bvh",
+      "blob": "7440a9581314524d5d5d41b6170688c7404f2c71",
+      "size": 310802,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_03.bvh"
+    },
+    {
+      "id": "39_04",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_04.bvh",
+      "blob": "2ba2de2f1cc8ae32e57a5fc0fecaa78364f497ed",
+      "size": 313259,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_04.bvh"
+    },
+    {
+      "id": "39_05",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_05.bvh",
+      "blob": "522bf90aab61ece3664844648fcc6fbb5e4162b9",
+      "size": 306488,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_05.bvh"
+    },
+    {
+      "id": "39_06",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_06.bvh",
+      "blob": "97bb4f8dbaa3fb9a4ebef16cf747c91d86911285",
+      "size": 281709,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_06.bvh"
+    },
+    {
+      "id": "39_07",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_07.bvh",
+      "blob": "26002f998c368878fd6146255f944e4a0d1bf092",
+      "size": 281236,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_07.bvh"
+    },
+    {
+      "id": "39_08",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_08.bvh",
+      "blob": "80c50ac5efbc47a7078c233fa7c45d2a7bcfde90",
+      "size": 268188,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_08.bvh"
+    },
+    {
+      "id": "39_09",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_09.bvh",
+      "blob": "232e7aab58bd8ac5df8628dd0eefb7fee639d007",
+      "size": 302040,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_09.bvh"
+    },
+    {
+      "id": "39_10",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_10.bvh",
+      "blob": "e9835fc9e2d6f4f1bee5542cbcccddc0d807eb29",
+      "size": 299155,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_10.bvh"
+    },
+    {
+      "id": "39_12",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_12.bvh",
+      "blob": "46381251fbd379896242e43082272af317762da1",
+      "size": 326542,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_12.bvh"
+    },
+    {
+      "id": "39_13",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_13.bvh",
+      "blob": "14487563bf9f700e782bd2fda0d7e40a88640287",
+      "size": 289220,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_13.bvh"
+    },
+    {
+      "id": "39_14",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/039/39_14.bvh",
+      "blob": "50434e3504d4b5d9758f5062e6547965be6bf711",
+      "size": 304255,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/039/39_14.bvh"
+    },
+    {
+      "id": "38_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/038/38_01.bvh",
+      "blob": "72f66a2f04b60020ce4eb27c31f54c602536a6de",
+      "size": 268864,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/038/38_01.bvh"
+    },
+    {
+      "id": "38_02",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/038/38_02.bvh",
+      "blob": "8584ef516dbde9b3155df18ca6866bd3e83dc09b",
+      "size": 319811,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/038/38_02.bvh"
+    },
+    {
+      "id": "37_01",
+      "category": "walk",
+      "label": "slow walk",
+      "path": "data/037/37_01.bvh",
+      "blob": "84c12fe96647979285bd8ee83f3cd3c05308b586",
+      "size": 385827,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/037/37_01.bvh"
+    },
+    {
+      "id": "35_01",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/035/35_01.bvh",
+      "blob": "69a4da6da3f96a7ebfd348c931d0bf576f7ac427",
+      "size": 270282,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_01.bvh"
+    },
+    {
+      "id": "35_02",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/035/35_02.bvh",
+      "blob": "fc58dd8a014e03f94436f30f5a81d64fa2fe159a",
+      "size": 305614,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_02.bvh"
+    },
+    {
+      "id": "35_03",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/035/35_03.bvh",
+      "blob": "658f3602b654db4f8cc9e99e5675b63c64b7d61f",
+      "size": 321694,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_03.bvh"
+    },
+    {
+      "id": "35_04",
+      "category": "walk",
+      "label": "walk",
+      "path": "data/035/35_04.bvh",
+      "blob": "5e3a261e9dfbd3466bf231ce782c2cc30a1cb90c",
+      "size": 326253,
+      "url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_04.bvh"
+    }
+  ]
+}

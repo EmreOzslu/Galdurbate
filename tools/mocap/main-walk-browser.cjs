@@ -9,7 +9,7 @@ const key='veyr-web3d-save-v1';
 (async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 try{const p=await b.newPage({viewport:{width:980,height:640},hasTouch:true});p.setDefaultTimeout(30000);const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await p.addInitScript(()=>{let cb,t;const W=WebGL2RenderingContext.prototype;for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const fn=W[key];W[key]=function(...args){if(!window.stepping)return fn.apply(this,args);};}window.requestAnimationFrame=f=>(cb=f,1);window.advance=(n,waitPanel=false)=>{t??=performance.now();const data=[];for(let i=0;i<n;i++){if(waitPanel&&!document.querySelector('#panel').hidden)break;window.stepping=i<n-1;const f=cb;cb=null;f?.(t+=16.66667);if(window.__veyrGait)data.push(window.__veyrGait);}window.stepping=false;return data;};});
-await p.goto(url,{waitUntil:'networkidle'});await p.locator('#start:not([disabled])').waitFor();if(isPreview)await p.evaluate(()=>localStorage.setItem('veyr-web3d-save-v1','unchanged-existing-entry'));if(isMotion)await p.evaluate(()=>localStorage.setItem('veyr-web3d-prove-gait-v1','unchanged-visual-preview'));if(isHuman)await p.getByText('84 insan kaydı',{exact:false}).waitFor();await p.locator('#start').tap();
+await p.goto(url,{waitUntil:'networkidle'});await p.locator('#start:not([disabled])').waitFor();if(isPreview)await p.evaluate(()=>localStorage.setItem('veyr-web3d-save-v1','unchanged-existing-entry'));if(isMotion)await p.evaluate(()=>localStorage.setItem('veyr-web3d-prove-gait-v1','unchanged-visual-preview'));await p.getByText('186 insan kaydı',{exact:false}).waitFor();await p.locator('#start').tap();
 const go=async n=>{await p.locator('#routeToggle').evaluate(b=>b.click());await p.locator('#routeList').getByRole('button',{name:n,exact:true}).evaluate(b=>b.click());const data=await p.evaluate(()=>advance(1400,true));assert(await p.locator('#panel').isVisible(),n+' '+await p.locator('#status').innerText());return data;};
 const choose=n=>p.locator('#choices').getByRole('button',{name:n,exact:false}).evaluate(b=>b.click());
 const street=await go('Mira’yla konuş');
@@ -18,11 +18,16 @@ assert(street.some(x=>x.speed>.25&&x.speed<1.5),'approach ramps speed');
 console.log('PASS: actual main entry uses recorded leg and body clip CMU 113_25');
 if(isSettling){
  let data=[];
- if(isHuman){
-  for(let i=0;i<7;i++)data.push(...await p.evaluate(()=>advance(27)));
+ if(true){
+  for(let i=0;i<9;i++)data.push(...await p.evaluate(()=>advance(27)));
   assert(data.some(s=>s.mocap?.kind==='conversation'&&s.mocap?.id&&s.mocap?.amount>.024),'Scout human conversation plays');
   assert(data.some(s=>s.miraMocap?.kind==='conversation'&&s.miraMocap?.id&&s.miraMocap?.amount>.024),'Mira human conversation plays');
   console.log('PASS: real human motion visibly influences both character skeletons during dialogue.');
+  const pivots=[...street,...data].filter(q=>q.footPhase==='pivot'&&q.pivot);
+  assert(pivots.length>8,'the new turn must play through root gameplay');
+  for(const q of pivots){const f=q.feet[1-q.pivot.swing];assert(f.stance);assert(Math.hypot(...f.foot.map((x,j)=>x-f.planted[j]))<.027);}
+  console.log('PASS: explicit turning segments retain the support boot during travel and dialogue.',pivots.length);
+
  }else data=await p.evaluate(()=>advance(155));
  const watch=data.filter(s=>s.mode==='mira'&&s.footPhase==='settle').slice(-65);
  assert(watch.length>50,'real talk played with active two-foot planting');
