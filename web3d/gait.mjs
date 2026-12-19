@@ -1,10 +1,10 @@
 // Distance-driven footfall clock. A full same-foot stride is two steps.
-export const STEP=.46, PLANT=.56;
+export const STEP=.62, PLANT=.56;
 export const smooth=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p);};
 export function stepAt(meters,index){
  const n=meters/(2*STEP)+index*.5, cycle=Math.floor(n), phase=n-cycle;
  return {cycle,phase,stance:phase<PLANT,swing:smooth((phase-PLANT)/(1-PLANT)),
-  lift:phase<PLANT?0:.106*Math.sin(Math.PI*(phase-PLANT)/(1-PLANT))**1.35};
+  lift:phase<PLANT?0:.067*Math.sin(Math.PI*(phase-PLANT)/(1-PLANT))**1.35};
 }
 export function advanceSpeed(speed,span,dt,{max=2.45,accel=10,brake=8}={}){
  const desired=Math.min(max,Math.sqrt((brake*dt)**2+2*brake*Math.max(0,span))-brake*dt);

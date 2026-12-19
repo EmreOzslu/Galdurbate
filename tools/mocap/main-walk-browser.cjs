@@ -14,7 +14,7 @@ const go=async n=>{await p.locator('#routeToggle').evaluate(b=>b.click());await 
 const choose=n=>p.locator('#choices').getByRole('button',{name:n,exact:false}).evaluate(b=>b.click());
 const street=await go('Mira’yla konuş');
 assert(street.filter(x=>x.footPhase==='walk'&&x.clip==='CapturedWalk'&&x.source==='113_25').length>30,'actual game frames must be driven by recorded gait');
-assert(street.some(x=>x.speed>.25&&x.speed<1.5),'approach ramps speed');
+assert(street.some(x=>x.speed>.25&&x.speed<1.4),'approach ramps speed');
 console.log('PASS: actual main entry uses recorded leg and body clip CMU 113_25');
 if(isSettling){
  let data=[];
@@ -45,6 +45,11 @@ const max=p=>p.length?Math.max(...p):null, min=p=>p.length?Math.min(...p):null;s
 }
 console.log(JSON.stringify(stats));assert(stats.ramp.n>8);assert(stats.street.n>8);
 for(const s of Object.values(stats)){assert.ok(s.maxXZ<.03,JSON.stringify(s));assert.ok(s.minY>-.01,JSON.stringify(s));}
+const walking=[...street,...gate,...ferry].filter(f=>f.footPhase==='walk'&&f.weight>.96&&f.speed>1.05&&Number.isFinite(f.facing));
+const bodyErrors=walking.map(f=>Math.abs(Math.atan2(Math.sin(f.facing-f.course),Math.cos(f.facing-f.course)))*180/Math.PI).sort((a,b)=>a-b);
+assert(bodyErrors.length>80);const p95=bodyErrors[Math.floor(.95*bodyErrors.length)];
+assert(p95<16, 'pelvis versus route p95 '+p95);
+console.log('PASS storefront body facing: '+walking.length+' actual game frames, '+p95.toFixed(2)+'° p95.');
 assert.deepEqual(errors,[]);
 const saved=await p.evaluate(k=>localStorage.getItem(k),key);
 await choose('Kamarayı incele');await p.locator('#cabin').waitFor();

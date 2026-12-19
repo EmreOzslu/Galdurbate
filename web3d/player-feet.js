@@ -53,14 +53,14 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   if(resting){resting=null;initialized=false;}
   capture(yaw);
   // Reserve some knee bend for the deck transition instead of snapping the hips to each foot.
-  hips.position.y-=.112*weight;actor.updateMatrixWorld(true);
+  hips.position.y-=.042*weight;actor.updateMatrixWorld(true);
   const sharp=initialized&&Math.cos(yaw-previousYaw)<.34;
   previousYaw=yaw;
   for(let i=0;i<feet.length;i++){
    const f=feet[i], t=stepAt(distance,i);
    if(!initialized){
-    land(f.anchor,yaw,i,.24-t.phase*(2*STEP));f.from.copy(f.anchor);
-    land(f.destination,yaw,i,.257+(1-t.phase)*2*STEP);
+    land(f.anchor,yaw,i,.31-t.phase*(2*STEP));f.from.copy(f.anchor);
+    land(f.destination,yaw,i,.31+(1-t.phase)*2*STEP);
     f.cycle=t.cycle;f.stance=t.stance;
    }
    if(t.stance&&(!f.stance||f.cycle!==t.cycle)){
@@ -68,12 +68,12 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
     if(stepSound&&weight>.43)onStep?.(f.anchor.x,f.anchor.z,i);
    }
    if(sharp&&!t.stance)land(f.destination,yaw,i,.20+(1-t.phase)*STEP);
-   if(!t.stance&&f.stance){f.from.copy(f.anchor);land(f.destination,yaw,i,.261+(1-PLANT)*2*STEP);}
+   if(!t.stance&&f.stance){f.from.copy(f.anchor);land(f.destination,yaw,i,.31+(1-PLANT)*2*STEP);}
    if(t.stance)end.copy(f.anchor);
    else{
     // Set anticipation in course-space, then hold the explicit sampled world contact on landing.
-    land(f.actual,yaw,i,.258+(1-t.phase)*2*STEP);
-    f.destination.lerp(f.actual,.18);
+    land(f.actual,yaw,i,.31+(1-t.phase)*2*STEP);
+    f.destination.lerp(f.actual,.23);
     end.copy(f.from).lerp(f.destination,t.swing);
     end.y=Math.max(end.y,(groundY(end.x,end.z)??Math.min(f.from.y,f.destination.y)-ANKLE)+ANKLE)+t.lift;
    }
@@ -90,14 +90,15 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   hipBase.copy(hips.position);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>f.base[i].copy(b.quaternion));
  }
  function solve(weight,extraWeight){
-  let extraDrop=0;
+  let extraDrop=0,downstep=0;
   for(const f of feet)if(f.stance||resting||pivoting){
    f.upper.getWorldPosition(hip);const end=f.desired;
    const horizontal=Math.hypot(hip.x-end.x,hip.z-end.z), maxLength=f.a+f.b-.014;
    const allowed=Math.sqrt(Math.max(.04,maxLength*maxLength-horizontal*horizontal));
    extraDrop=Math.max(extraDrop,hip.y-end.y-allowed);
+   downstep=Math.max(downstep,pos.y-(end.y-ANKLE));
   }
-  if(extraDrop>0){hips.position.y-=Math.min(.115,extraDrop)*extraWeight;actor.updateMatrixWorld(true);}
+  if(extraDrop>0){hips.position.y-=Math.min(.115+Math.min(.10,downstep*.75),extraDrop)*extraWeight;actor.updateMatrixWorld(true);}
   for(const f of feet){
    end.copy(f.desired);
    f.upper.getWorldPosition(hip);f.lower.getWorldPosition(knee);f.foot.getWorldPosition(ankle);
@@ -110,9 +111,9 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
     // Retain lateral knee travel from the recorded take instead of making every leg
     // bend on the same forward plane. A planted boot still owns its world contact.
     directionB.copy(knee).sub(hip).addScaledVector(axis,-directionA.copy(knee).sub(hip).dot(axis));
-    if(directionB.lengthSq()>.00004&&directionB.normalize().dot(bend)>.15)bend.lerp(directionB,f.stance?.24:.56).normalize();
+    if(directionB.lengthSq()>.00004&&directionB.normalize().dot(bend)>.15)bend.lerp(directionB,f.stance?.38:.72).normalize();
    }
-   const articulation=human&&!resting&&!pivoting&&!f.stance?1-.24*Math.sin(Math.PI*(f.swing??0)):1;
+   const articulation=human&&!resting&&!pivoting&&!f.stance?1-.18*Math.sin(Math.PI*(f.swing??0)):1;
    const plantWeight=f.stance&&weight>.8?Math.min(1,weight+(weight-.8)*.7):weight;
    const solveWeight=plantWeight*articulation;
    dir.copy(hip).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,f.a*f.a-along*along)));

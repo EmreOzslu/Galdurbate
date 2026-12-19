@@ -140,7 +140,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(hero.mocap||mira.mocap){
   const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
   const slope=near!=null&&far!=null?(far-near)/.24:0;
-  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,lockPose:!!turnStep,speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
+  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,lockPose:!!turnStep||!!(walkData&&hero.current==='Walk'),speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
   changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!miraStep,reduced,lockPose:!!miraStep,turn:miraStep?.sign??0});
  }
  turnBody(hero,turnStep);turnBody(mira,miraStep);
@@ -156,8 +156,12 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
   strideDistance=0;strideWeight=0;
  }
- if(gaitProbe)window.__veyrGait={position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};
+ if(gaitProbe){
+ const l=hero.root.getObjectByName('ThighL'),r=hero.root.getObjectByName('ThighR');
+ const lr=l&&r?l.getWorldPosition(new T.Vector3()).sub(r.getWorldPosition(new T.Vector3())):null;
+ const facing=lr?Math.atan2(-lr.z,lr.x):null;
+ window.__veyrGait={facing,course,position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};}
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
@@ -188,7 +192,7 @@ async function boot(){
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
  const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-atlas.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
  hero=character(player,null);mira=character(model,null);guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;contacts=[hero.root.position,mira.root.position,guard.root.position];
- walkData=(!reduced&&new URLSearchParams(location.search).get('yuruyus')!=='eski')?capturedWalk(hero.root):null;
+ walkData=(new URLSearchParams(location.search).get('yuruyus')!=='eski')?capturedWalk(hero.root):null;
  if(walkData)hero.clips.Walk=hero.mixer.clipAction(walkData.clip);
  if(walkData)miraFeet=playerFeet(mira.root,(x,z)=>stage.groundY(x,z),null,{human:true});
  if(walkData)void createMotionBank(new URL('/prova/mocap-rig/data/',location.href)).then(bank=>{

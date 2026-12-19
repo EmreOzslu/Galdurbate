@@ -1,5 +1,5 @@
 import {advanceSpeed} from './gait.mjs';
-export const MAX_SPEED=2.45;
+export const MAX_SPEED=1.47;
 export const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 export const angle=(a)=>Math.atan2(Math.sin(a),Math.cos(a));
 const near=(a,b,limit)=>a+clamp(b-a,-limit,limit);
