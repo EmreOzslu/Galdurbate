@@ -14,6 +14,7 @@ import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motio
 import {prepareWeight,beforeWeight,applyWeight} from './human-weight.js';
 import {prepareScoutPosture,restoreScoutPosture,applyScoutPosture} from './scout-posture.mjs';
 import {harborIdle} from './harbor-sway.mjs';
+import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
 import {gateCards,ferryMemory,closingCards,battleCards,tacticalSlots} from './decision-layer.mjs';
 const pace=startMotion();
 import Rapier from '@dimforge/rapier3d-compat';
@@ -26,7 +27,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPreview=/^\/prova(?:\/|$)/.test(location.pathname);
 const motionPreview=/^\/prova\/hareket(?:\/|$)/.test(location.pathname);
 const decisionPreview=/^\/prova\/adim-temasi(?:\/|$)/.test(location.pathname);
-const key=decisionPreview?'veyr-web3d-adim-temasi-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const humanPreview=/^\/prova\/insan-hareketi(?:\/|$)/.test(location.pathname);
+const key=humanPreview?'veyr-web3d-insan-v1':decisionPreview?'veyr-web3d-adim-temasi-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
@@ -153,12 +155,18 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  faceFill.intensity+=((lights?.fillPower??0)-faceFill.intensity)*enter;
  if(lights){portraitLight.position.set(...lights.key);faceFill.position.set(...lights.fill);}
  feet?.restore();
- for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);restoreScoutPosture(c?.posture);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);restoreMotionLayer(c?.mocap);restoreScoutPosture(c?.posture);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
  const beat=tick-dialogStart;
  applyWeight(mira.human,tick,dt,{listening:dialogue,reduce:reduced,enabled:mode!=='battle'});
  applyWeight(hero.human,tick,dt,{walk:moveSpeed,distance:strideDistance,accel:pace.a,rate:pace.yawRate,course,heading:hero.root.rotation.y,listening:dialogue,reduce:reduced,enabled:mode!=='battle'&&(hero.current!=='Idle'||dialogue)});
 
  applyScoutPosture(hero.posture,dt,{enabled:active&&mode!=='battle',listening:dialogue,speed:moveSpeed,reduced});
+ if(hero.mocap||mira.mocap){
+  const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
+  const slope=near!=null&&far!=null?(far-near)/.24:0;
+  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,reduced,speed:moveSpeed,turn:pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
+  changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,reduced});
+ }
  applyFace(mira.face,mira.root,dialogue?hero.face?.head:null,dt,beat,'mira',shot?.framing,reduced);
  applyFace(hero.face,hero.root,dialogue?mira.face?.head:null,dt,beat,'izci',shot?.framing,reduced);
  for(const c of [mira,hero])driveCloth(c.cloth,tick,dt,{wet:!state.epilogue,reduce:reduced,active});
@@ -172,7 +180,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   strideDistance=0;strideWeight=0;
  }
  if(gaitProbe)window.__veyrGait={position:hp.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode};
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap)};
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
@@ -206,6 +214,11 @@ async function boot(){
  const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-sculpt.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-posture.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
  hero=character(player,null,'izci');hero.posture=prepareScoutPosture(hero.root);mira=character(model,null,'mira');guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10));
+ if(humanPreview&&!reduced)void createMotionBank(new URL('../mocap/data/',location.href)).then(bank=>{
+  hero.mocap=attachMotionLayer(hero.root,'izci',bank);
+  mira.mocap=attachMotionLayer(mira.root,'mira',bank);
+  $('load').textContent=bank.count+' insan kaydı · prova kaydı ayrı';
+ }).catch(()=>{$('load').textContent='İnsan hareketi yüklenemedi; mevcut animasyonlar açık.';});
  contacts=[hero.root.position,mira.root.position,guard.root.position];
  engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
  const markerGeo=new T.TorusGeometry(.31,.025,7,28);const markers=[];for(const [id,p] of Object.entries(points)){const m=new T.Mesh(markerGeo,new T.MeshBasicMaterial({color:p.color||0xdfb887,transparent:true,opacity:.72}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.035,p.z);m.userData.spot=id;scene.add(m);markers.push(m);}
@@ -219,6 +232,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adım Teması · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=humanPreview?'İnsan Hareketi · prova kaydı ayrıdır':isPreview?'Adım Teması · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});
