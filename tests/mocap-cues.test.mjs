@@ -36,6 +36,7 @@ test('both body retarget bindings produce controlled upper-body motion and exact
   }
  }
  const groups=Object.fromEntries(['walk','idle','turn','stairs','sidestep','start-stop','conversation'].map(k=>[k,[{id:k,category:k,frames}]]));
+ groups.conversation.push({id:'conversation-counter',category:'conversation',frames});
  for(const role of ['mira','izci']){
   const root=new Group(),b=names.map(n=>{const b=new Bone();b.name=n;root.add(b);return b;});
   const bank={stride,meta:{roles:['mira','izci'],names:[names,names],rate:24},groups,count:84,load:async()=>data};
@@ -43,14 +44,15 @@ test('both body retarget bindings produce controlled upper-body motion and exact
   const initial=b.map(x=>x.quaternion.clone());const foot=b[2].getWorldPosition(new Vector3());
   changeMotionLayer(s,.016,{active:true,talk:true});
   await Promise.resolve();
-  let max=0;
+  let max=0;const used=new Set();
   for(let j=0;j<55;j++){
    restoreMotionLayer(s);changeMotionLayer(s,1/60,{active:true,talk:true});
-   max=Math.max(max,motionSnapshot(s).amount);
+   max=Math.max(max,motionSnapshot(s).amount);if(motionSnapshot(s).id)used.add(motionSnapshot(s).id);
    assert(b[2].getWorldPosition(new Vector3()).distanceTo(foot)<1e-12);
    assert.deepEqual(b[2].quaternion.toArray(),initial[2].toArray());
   }
   assert(max>.05&&max<=.29);
+  assert.deepEqual([...used],[role==='mira'?'conversation':'conversation-counter']);
   restoreMotionLayer(s);changeMotionLayer(s,.016,{active:true,talk:true,reduced:true});
   assert.deepEqual(b.map(x=>x.quaternion.toArray()),initial.map(x=>x.toArray()));
  }

@@ -1,3 +1,4 @@
+import {createHarborDressing} from './harbor-dressing.mjs';
 /** Kayıp Gelgit — original procedural harbor staging. +X east, +Z seaward; units in metres. */
 export function createWorld(THREE, scene) {
   let seed=882781, time=0;
@@ -674,14 +675,19 @@ export function createWorld(THREE, scene) {
     const q=mesh(h,puddleMat,x,.023,z);q.scale.set(a,1,d);q.rotation.y=(rand()-.5)*.46;q.castShadow=false;q.receiveShadow=false;q.renderOrder=3;
   }
   // Broad moonlight / dusk and three prioritized practicals, plus fixture art.
+  const dressing=createHarborDressing(THREE,world);
   const hemi=new THREE.HemisphereLight(0xbacbd2,0x3f3831,1.34);
   const sun=new THREE.DirectionalLight(0xffdaa9,2.16);
   sun.position.set(-8,12,6);sun.target.position.set(0,0,-3);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-19;sun.shadow.camera.right=19;
   sun.shadow.camera.top=15;sun.shadow.camera.bottom=-15;sun.shadow.camera.far=41;
-  sun.shadow.normalBias=.035;sun.shadow.bias=-.0003;
-  world.add(hemi,sun,sun.target);
+  sun.shadow.normalBias=.025;sun.shadow.bias=-.00023;sun.shadow.radius=1.15;
+  if(globalThis.matchMedia?.('(pointer:fine)').matches)sun.shadow.mapSize.set(1536,1536);
+  const seaBounce=new THREE.DirectionalLight(0x9ebfc6,.29);
+  seaBounce.position.set(9,2,11);
+  const gold=new THREE.Color(0xffd3a5),storm=new THREE.Color(0xbdd0dc),fogBase=new THREE.Color(0x718991),fogDark=new THREE.Color(0x647980);
+  world.add(hemi,sun,sun.target,seaBounce);
   const practicals=lightPos.map(([x,y,z],i)=>{
     const p=new THREE.PointLight(0xff9846,[20,17,12,18,7,10,5][i]||9,8.2,1.85);
     p.position.set(x,y,z);world.add(p);return p;
@@ -708,7 +714,7 @@ export function createWorld(THREE, scene) {
        }`});
   const rain=new THREE.LineSegments(geo,rMat);rain.frustumCulled=false;world.add(rain);
   function update(t,dt,state={}){
-    time=t;wx.value=t;
+    time=t;wx.value=t;dressing.update(t,state);
     const sky=state.sky==='clear'?0:state.sky==='storm'?1:.58;
     const opened=Boolean(state.flooded||state.gateOpen||state.gateOpened);
     seaMat.uniforms.uTime.value=t;
@@ -725,8 +731,16 @@ export function createWorld(THREE, scene) {
     rainAmount.value=lerp(rainAmount.value,sky,ease);
     const pulse=t%21.7;
     flash.value=sky>.85?.68*Math.exp(-Math.abs(pulse-13.2)*27)+.41*Math.exp(-Math.abs(pulse-13.41)*41):0;
-    sun.intensity=2.2-sky*.26+flash.value*2.4;
-    hemi.intensity=1.33+flash.value*.39;
+    // Slow cloud gaps change the light directionality without a global CSS filter.
+    const moving=state.reducedMotion?0:.65*Math.sin(t*.095)+.35*Math.sin(t*.213+.4);
+    const bank=Math.max(0,Math.min(1,cloudCover.value*.82-moving*.15));
+    sun.color.lerpColors(gold,storm,bank*.59);
+    sun.intensity=1.82+(.28+.22*moving)*(1-sky*.6)+flash.value*2.15;
+    hemi.intensity=1.19+bank*.14+flash.value*.33;
+    seaBounce.intensity=.24+bank*.11;
+    scene.fog.color.lerpColors(fogBase,fogDark,bank*.72);
+    scene.fog.density=.0141+.0032*bank;
+
     rMat.uniforms.opacity.value=.22*rainAmount.value;
     // Fabric reacts to the same direction as drop drift; normals are recomputed 12 times/s.
     if(Math.floor(t*12)!==Math.floor((t-dtS)*12))for(const item of sailcloth){

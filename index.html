@@ -2,7 +2,7 @@
 <meta name="theme-color" content="#101c20"><title>Kayıp Gelgit | Veyr İskelesi</title><link rel="stylesheet" href="./web3d/game.css"></head>
 <body><main id="viewport" aria-label="Kayıp Gelgit 3B sahnesi"></main>
 <div id="splash" class="veil"><section><div class="kicker">G A L D U R B A T E &nbsp; / &nbsp; 0 5</div><h1>Kayıp<br>Gelgit<span>.</span></h1><p>Veyr’in çanı sustu. Kayıp vapur bu gece döndü ama taşıdığı isimler kendisine ait değil.</p><button id="start" disabled>İskeleye in <b aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 12 4M6 4h6v6"/></svg></b></button><small class="scene-edition">Kamaranın Sırrı</small><button type="button" id="cabinStart" disabled>Kamara provasını aç</button><button type="button" id="atlasStart" disabled>Fener sahnesini kıyasla</button><button type="button" id="compareStart" disabled>Karakterleri karşılaştır</button><div id="load" role="status">Veyr yükleniyor...</div></section></div>
-<header id="hud" hidden><div class="brand">Kayıp Gelgit <span> / Veyr</span></div><div id="objective"></div><button id="mute" aria-label="Sesi aç veya kapat">Ses · Açık</button></header>
+<header id="hud" hidden><div class="brand">Kayıp Gelgit <span> / Veyr</span></div><div id="objective" role="status"></div><button id="mute" aria-label="Sesi aç veya kapat">Ses · Açık</button></header>
 <aside id="trail" hidden><button id="routeToggle" aria-controls="routeList" aria-expanded="false">Yer işaretleri</button><nav id="routeList" hidden aria-label="İskelede gidilecek yerler"></nav></aside>
 <aside id="journal" hidden aria-live="polite"></aside>
 <div id="interact" hidden></div><div id="controls" hidden><span>Yürümek için zemine dokun</span><button id="rotate" aria-label="Kamerayı döndür">Kamera</button></div>
@@ -19,4 +19,7 @@
 </aside>
 <aside id="cabin" hidden aria-label="Vapur kamarası"><header class="atlas-top"><div><small>KAYIP GELGİT / VAPURUN İÇİ</small><h2>Kamaranın Sırrı</h2></div><button type="button" id="cabinExit">Dön</button></header>
  <div class="atlas-dock"><div id="cabinStatus" role="status"></div><div class="atlas-buttons"><button type="button" id="cabinLamp" aria-pressed="true">Fener · Açık</button><button type="button" id="cabinNote">Seyir defteri</button></div><p id="cabinNoteText" hidden>Yolculardan on sekiz isim var. Dönüş mühründeki kırlangıç, iskeledeki mühürden farklı yöne bakıyor.</p></div></aside>
+<button type="button" id="fullScene" aria-label="Tam ekrana geç" title="Tam ekrana geç" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path class="expand" d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/><path class="compress" d="M2 6h4V2m4 0v4h4m0 4h-4v4m-4 0v-4H2"/></svg></button>
+<span id="fullSceneMessage" role="status"></span>
+<script type="module" src="./web3d/fullscene.js"></script>
 <script type="module" src="./web3d/game.js"></script></body></html>

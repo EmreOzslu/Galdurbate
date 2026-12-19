@@ -50,7 +50,9 @@ export function restoreMotionLayer(s){
  s.applied=false;
 }
 function start(s,kind,input){
- const row=nextTake(s.bank.groups[kind],s.count[kind]++,{side:s.cue.side,speed:input.speed});
+ const list=s.bank.groups[kind];
+ const pool=kind==='conversation'?list?.filter((_,i)=>i%2===(s.role==='mira'?0:1)):list;
+ const row=nextTake(pool,s.count[kind]++,{side:s.cue.side,speed:input.speed});
  const serial=++s.serial;s.wanted=kind;s.retry=0;
  if(!row)return;
  void s.bank.load(row).then(data=>{
@@ -88,7 +90,8 @@ export function changeMotionLayer(s,dt,input){
   base=(s.side*r.row.frames+a)*s.bank.stride;end=(s.side*r.row.frames+b)*s.bank.stride;alpha=f-a;
   const contactBlend=kind==='walk'?smooth((input.speed??0)/.42):1;
   const pivot=kind==='turn'&&input.pivot;
-  factor=influence[kind]*contactBlend*smooth(s.elapsed/(pivot?.11:.30))*smooth((duration-s.elapsed)/(pivot?.10:.23));
+  const partner=kind==='conversation'?(s.role==='mira'?.82:.47):1;
+  factor=influence[kind]*contactBlend*partner*smooth(s.elapsed/(pivot?.11:.30))*smooth((duration-s.elapsed)/(pivot?.10:.23));
   s.elapsed+=dt*(kind==='walk'?.72+Math.min(2.5,input.speed??0)*.18:1);
   if(s.elapsed>duration+.08&&s.retry===0&&s.wanted===kind){
    // A newly chosen recording replaces the former only after it arrives.

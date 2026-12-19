@@ -11,6 +11,9 @@ import {playerFeet} from './player-feet.js';
 import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
 import {newPivot,updatePivot,pivotPose} from './pivot-turn.mjs';
 import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
+import {prepareClothRig,updateClothRig} from './cloth-contact.mjs';
+import {prepareFingerRig,articulateFingers} from './finger-rig.mjs';
+import {preparePortrait,dialogueBeat,applyPortrait,restorePortrait} from './portrait-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
 import {prepareHeadStability,restoreHeadStability,applyHeadStability,measureHeadStability} from './head-stability.mjs';
 import {advanceRest,makeRestClips,newRestSchedule,restSnapshot,NPC_REST} from './idle-poses.mjs';
@@ -88,7 +91,7 @@ function character(copy,tint,role){
  const rest=newRestSchedule(role),restActions=makeRestClips(m,{staticBreath:reduced}).map(c=>mixer.clipAction(c));
  scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
   const b=m.getObjectByName(n);return b?.parent?[{b,amount,family,saved:new T.Quaternion(),applied:false}]:[];
- });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m)};setClip(c,'Idle');return c;}
+ });const c={root:m,mixer,clips,current:null,turnBones,rest,restActions,restIndex:rest.seed,action:null,clipSince:0,headStability:prepareHeadStability(m),cloth:prepareClothRig(m),finger:prepareFingerRig(m),portrait:preparePortrait(m)};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
@@ -155,11 +158,13 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  else if(!target&&!mode&&hero.current!=='Idle')setClip(hero,'Idle');
  if(!mode&&(guard.current==='Idle'||tick-guard.clipSince>.84))setClip(guard,'Idle');
  sound.ambience(tick,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
- const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?6.6:0)-portraitLight.intensity)*enter;
- faceFill.intensity+=((dialogue?2.0:0)-faceFill.intensity)*enter;
+ const enter=1-Math.exp(-dt*7);portraitLight.intensity+=((dialogue?5.20:0)-portraitLight.intensity)*enter;
+ faceFill.intensity+=((dialogue?1.46:active?.62:0)-faceFill.intensity)*enter;
+ faceFill.distance+=((dialogue?5:2.66)-faceFill.distance)*enter;
+ if(!dialogue)faceFill.position.set(hp.x+.64,hp.y+1.91,hp.z-.78);
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();miraFeet?.restore();
- for(const c of [hero,mira,guard]){restoreHeadStability(c?.headStability);restoreTurnBody(c);restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){restorePortrait(c.portrait);restoreHeadStability(c?.headStability);restoreTurnBody(c);restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
  if(hero.mocap||mira.mocap){
   const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
   const slope=near!=null&&far!=null?(far-near)/.24:0;
@@ -170,6 +175,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  applyHeadStability(hero.headStability,dt,{locomotion:turnStep||hero.current==='Walk'?1:hero.current==='Idle'?.84:0,intentionalGaze:dialogue||mode==='battle'});
  applyHeadStability(mira.headStability,dt,{locomotion:miraStep?1:mira.current==='Idle'?.84:0,intentionalGaze:dialogue});
  applyHeadStability(guard.headStability,dt,{locomotion:guard.current==='Idle'?.84:0,intentionalGaze:mode==='battle'});
+ const beat=dialogue?dialogueBeat(tick-dialogStart,shot?.play,reduced):null;
+ applyPortrait(mira.portrait,beat?.speaker);applyPortrait(hero.portrait,beat?.listen);
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.68):0;
@@ -182,12 +189,16 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
   strideDistance=0;strideWeight=0;
  }
+ for(const c of [hero,mira,guard]){
+  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:dialogue,npc:c!==hero,reduced});
+  updateClothRig(c.cloth,tick,dt,{reduced,wind:state.epilogue?.28:.65});
+ }
  if(gaitProbe){
  const l=hero.root.getObjectByName('ThighL'),r=hero.root.getObjectByName('ThighR');
  const lr=l&&r?l.getWorldPosition(new T.Vector3()).sub(r.getWorldPosition(new T.Vector3())):null;
  const facing=lr?Math.atan2(-lr.z,lr.x):null;
  window.__veyrGait={facing,course,position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
@@ -210,7 +221,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
 }
 async function boot(){
  scene=new T.Scene();
- renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(touch?1.45:1.75,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;$('viewport').append(renderer.domElement);
+ renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(touch?1.45:1.75,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;$('viewport').append(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
