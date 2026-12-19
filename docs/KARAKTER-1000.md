@@ -18,6 +18,13 @@
 
 Üretim ilkesi: [Epic nötr poz rehberi](https://dev.epicgames.com/documentation/en-us/metahuman/neutral-pose), [Blender glTF dışa aktarma](https://docs.blender.org/manual/en/dev/addons/scene_gltf2.html). MetaHuman kullanılmadı; gerçek işlem Blender ve Three.js ile yapıldı.
 
+## İkinci uygulama kaydı · İzci’nin duruşu
+
+- Mevcut kemik iskeleti, beş hareket klibi ve modelin üçgen sayısı korundu. Yüzün alt kenarı ve ensenin dolgunluğu düzenlendi; omuzun dış hattı alçaltıldı. Paltonun üst bölümünde ağırlıklar göğüs, köprücük ve üst kol kemikleri arasında yeniden dağıtıldı; alt kol ve bel ağlarına aynı düzeltme uygulanmadı.
+- Dinlemeye girerken ense ve baş ayrı kademede yerleşiyor, iki omuz aynı anda aynı yöne oynamıyor. Duruş omurga ve ayaktan bağımsız bir üst gövde katmanı; kaydı, yeni eylem süresini ya da rotayı değiştirmiyor. Az hareket ayarı zamanla uygulanan dinleme tepkisini kapatıyor.
+- Gerçek GLB'de 21 kemik ve 5 önceki klip karşılaştırıldı. Otomatik testte 900 uygulama/geri alma boyunca eklem sapması yok, bot konumu değişmiyor. Bu fiziksel ayak teması testi değil; geri almanın ve üst gövde izolasyonunun testi. Tarayıcı provası aynı lens ve ışıkta Dinleme, Profil, Yürüyüş ve Yüz modları sunuyor. Derleme ve 52 otomatik test geçti.
+- Mira provası, yayınlanan Kararın Bedeli ve ana sürüm bu adaydan ayrıdır. Daha düşük klip sayısı veya farklı kayıt anahtarıyla kullanıcı verileri taşınmadı. Sıradaki iş: durma→dinleme geçişinde gerçek ayak teması ve iki rolün hareketinin birlikte oynatılması.
+
 ## 01 · Baş ve kimlik
 _Kontrol odağı: baş silueti ve yüz yakın planı._
 

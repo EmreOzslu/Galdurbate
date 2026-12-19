@@ -1,14 +1,15 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {prepareScoutPosture,restoreScoutPosture,applyScoutPosture} from './scout-posture.mjs';
 import {splitView,cameraPose,clipForMode} from './compare.mjs';
 const $=id=>document.getElementById(id),cache=new Map(),loader=new GLTFLoader();
 const assets={
  mira:[new URL('./assets/mira-atlas.glb',import.meta.url).href,new URL('./assets/mira-sculpt.glb',import.meta.url).href],
- izci:[new URL('./assets/player.glb',import.meta.url).href,new URL('./assets/izci-human.glb',import.meta.url).href],
+ izci:[new URL('./assets/izci-human.glb',import.meta.url).href,new URL('./assets/izci-posture.glb',import.meta.url).href],
 };
 export function createComparison(renderer){
- let active=false,dialogOwner=null,mode='face',figure='mira',pair=[],yaw=0,request=0;
+ let active=false,dialogOwner=null,mode=new URLSearchParams(location.search).get('izci')==='1'?'listen':'face',figure=new URLSearchParams(location.search).get('izci')==='1'?'izci':'mira',pair=[],yaw=0,request=0;
  let camera=new T.PerspectiveCamera(34,1,.03,12);
  const env=new T.Scene(); env.background=new T.Color(0x273034);
  const hemi=new T.HemisphereLight(0xeff8ff,0x526064,2.12);env.add(hemi);
@@ -26,14 +27,14 @@ export function createComparison(renderer){
   document.querySelectorAll('[data-compare-person]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.comparePerson===figure)));
   $('compareStatus').textContent='İki kaynak ağ yükleniyor…';
  const labels=document.querySelectorAll('.compare-labels span');
- [labels[0].textContent,labels[1].textContent]=who==='mira'?['Önce · Mevcut Mira','Sonra · Yeni Mira']:['Önce · İlk İzci','Sonra · Mevcut İzci'];
+ [labels[0].textContent,labels[1].textContent]=who==='mira'?['Önce · Mevcut Mira','Sonra · Yeni Mira']:['Önce · Mevcut İzci','Sonra · Yeni İzci'];
 
   let models;
   try{models=await Promise.all(assets[who].map(url=>{if(!cache.has(url))cache.set(url,loader.loadAsync(url).catch(e=>{cache.delete(url);throw e;}));return cache.get(url);}));}
   catch(e){if(request===id)$('compareStatus').textContent='Karakter ağı yüklenemedi. Oyun çalışmaya devam ediyor.';return;}
   if(!active||id!==request)return;
   for(const r of pair){r.mixer.stopAllAction();r.mixer.uncacheRoot(r.object);env.remove(r.object);}
-  pair=models.map(m=>{const object=clone(m.scene),mixer=new T.AnimationMixer(object),clips={};m.animations.forEach(c=>clips[c.name]=mixer.clipAction(c));env.add(object);return {object,mixer,clips};});
+  pair=models.map((m,i)=>{const object=clone(m.scene),mixer=new T.AnimationMixer(object),clips={};m.animations.forEach(c=>clips[c.name]=mixer.clipAction(c));env.add(object);return {object,mixer,clips,posture:who==='izci'&&i===1?prepareScoutPosture(object):null};});
   setClips();$('compareStatus').textContent='Aynı hareket · aynı lens · aynı ışık';
  }
  function open(origin){if(active)return;active=true;dialogOwner=origin;$('compare').hidden=false;$('splash').style.visibility='hidden';$('compareExit').focus({preventScroll:true});void choose(figure);}
@@ -41,8 +42,8 @@ export function createComparison(renderer){
  function render(dt,w,h){
   if(!active)return false;
   renderer.setScissorTest(true);
-  if(mode!=='profile')yaw=0;else yaw=1.24;
-  for(const r of pair){r.object.rotation.y=yaw;r.mixer.update(Math.max(0,Math.min(.05,dt)));}
+  yaw=mode==='profile'?1.24:mode==='listen'?.55:0;
+  for(const r of pair){r.object.rotation.y=yaw;restoreScoutPosture(r.posture);const t=Math.max(0,Math.min(.05,dt));r.mixer.update(t);applyScoutPosture(r.posture,t,{listening:mode==='listen',speed:mode==='full'?1.5:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});}
   const oldExposure=renderer.toneMappingExposure;
   renderer.toneMappingExposure=.92;
   splitView(w,h).forEach(([x,y,vw,vh],i)=>{

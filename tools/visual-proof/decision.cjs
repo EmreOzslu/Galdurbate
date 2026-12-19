@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const assert=require('node:assert/strict');
-const url=process.argv[2]||'http://127.0.0.1:8224/prova/yuz/';
-const key='veyr-web3d-yuz-v1';
+const url=process.argv[2]||'http://127.0.0.1:8224/prova/durus/';
+const key='veyr-web3d-durus-v1';
 const routes=[['kanıt','Kanıtı göster'],['vana','Vanayı aç'],['kanal','Bakım kanalına gir'],['çatışma','Muhafızla yüzleş']];
 (async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle']});
 try{for(const [route,button] of routes){

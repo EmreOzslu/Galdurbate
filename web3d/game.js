@@ -12,6 +12,7 @@ import {STEP,smooth} from './gait.mjs';
 import {playerFeet} from './player-feet.js';
 import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
 import {prepareWeight,beforeWeight,applyWeight} from './human-weight.js';
+import {prepareScoutPosture,restoreScoutPosture,applyScoutPosture} from './scout-posture.mjs';
 import {harborIdle} from './harbor-sway.mjs';
 import {gateCards,ferryMemory,closingCards,battleCards,tacticalSlots} from './decision-layer.mjs';
 const pace=startMotion();
@@ -24,8 +25,8 @@ const touch=matchMedia('(pointer:coarse)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPreview=/^\/prova(?:\/|$)/.test(location.pathname);
 const motionPreview=/^\/prova\/hareket(?:\/|$)/.test(location.pathname);
-const decisionPreview=/^\/prova\/yuz(?:\/|$)/.test(location.pathname);
-const key=decisionPreview?'veyr-web3d-yuz-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const decisionPreview=/^\/prova\/durus(?:\/|$)/.test(location.pathname);
+const key=decisionPreview?'veyr-web3d-durus-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
@@ -149,11 +150,12 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  faceFill.intensity+=((dialogue?1.38:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();
- for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);restoreScoutPosture(c?.posture);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
  const beat=tick-dialogStart;
  applyWeight(mira.human,tick,dt,{listening:dialogue,reduce:reduced,enabled:mode!=='battle'});
  applyWeight(hero.human,tick,dt,{walk:moveSpeed,distance:strideDistance,accel:pace.a,rate:pace.yawRate,course,heading:hero.root.rotation.y,listening:dialogue,reduce:reduced,enabled:mode!=='battle'&&(hero.current!=='Idle'||dialogue)});
 
+ applyScoutPosture(hero.posture,dt,{enabled:active&&mode!=='battle',listening:dialogue,speed:moveSpeed,reduced});
  applyFace(mira.face,mira.root,dialogue?hero.face?.head:null,dt,beat,'mira',shot?.framing,reduced);
  applyFace(hero.face,hero.root,dialogue?mira.face?.head:null,dt,beat,'izci',shot?.framing,reduced);
  for(const c of [mira,hero])driveCloth(c.cloth,tick,dt,{wet:!state.epilogue,reduce:reduced,active});
@@ -196,8 +198,8 @@ async function boot(){
  scene.add(turnBoard);
  portraitLight=new T.PointLight(0xffdfbd,0,5,2);faceFill=new T.PointLight(0x9cbdc9,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
- const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-sculpt.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-human.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
- hero=character(player,null,'izci');mira=character(model,null,'mira');guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
+ const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-sculpt.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-posture.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
+ hero=character(player,null,'izci');hero.posture=prepareScoutPosture(hero.root);mira=character(model,null,'mira');guard=character(player,'#392423');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10));
  contacts=[hero.root.position,mira.root.position,guard.root.position];
  engine=new Rapier.World({x:0,y:-9.81,z:0});engine.timestep=1/60;engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,40).setTranslation(0,-.17,-37.15));engine.createCollider(Rapier.ColliderDesc.cuboid(75,.15,75).setTranslation(0,-2,0));if(stage.barrel){const p=stage.barrel.position;barrel=engine.createRigidBody(Rapier.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setCcdEnabled(true));engine.createCollider(Rapier.ColliderDesc.cylinder(.33,.25).setDensity(.45).setFriction(.78).setRestitution(.18),barrel);}
@@ -212,6 +214,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Kararın Bedeli · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'İzci Duruşu · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});
