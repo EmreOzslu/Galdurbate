@@ -1,0 +1,157 @@
+import * as T from 'three';
+import {REST_TIME,SETTLE_LIMIT,ANKLE_ABOVE_SURFACE,settlingFrame,groundSlope,needsRepivot,landingGround,eased} from './ground-settle.mjs';
+import {STEP,PLANT,stepAt,landing,reachableDistance} from './gait.mjs';
+
+// The exported Scout bind boot sole is .046 m above its scene root;
+// bind ankle .15 m, so sole-relative ankle target is .104 m.
+const ANKLE=ANKLE_ABOVE_SURFACE;
+export function playerFeet(actor,groundY,onStep,{human=false}={}){
+ const hips=actor.getObjectByName('Hips');
+ const legs=['L','R'].map(s=>['Thigh','Shin','Foot'].map(n=>actor.getObjectByName(n+s)));
+ if(!hips||legs.flat().some(b=>!b))return {reset(){},restore(){},update(){},settle(){},sample(){return null;}};
+ actor.updateMatrixWorld(true);
+ const rot=new T.Quaternion(), actorRest=actor.getWorldQuaternion(new T.Quaternion()).invert();
+ const feet=legs.map(([upper,lower,foot])=>({upper,lower,foot,a:lower.position.length(),b:foot.position.length(),
+  rest:actorRest.clone().multiply(foot.getWorldQuaternion(new T.Quaternion())),
+  anchor:new T.Vector3(),destination:new T.Vector3(),actual:new T.Vector3(),from:new T.Vector3(),cycle:null,stance:false,restFrom:new T.Vector3(),restTo:new T.Vector3(),frameFoot:new T.Vector3(),restSwing:false,slope:0,desired:new T.Vector3(),
+  base:[upper,lower,foot].map(b=>b.quaternion.clone())}));
+ const hipBase=hips.position.clone(),restCenter=new T.Vector3();
+ const pos=new T.Vector3(),hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),end=new T.Vector3(),
+  axis=new T.Vector3(),bend=new T.Vector3(),dir=new T.Vector3(),forward=new T.Vector3(),directionA=new T.Vector3(),directionB=new T.Vector3();
+ const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0);
+ let initialized=false, applied=false, previousYaw=0, resting=null,lastWalkWeight=0,lastHipDrop=0;
+ function restore(){
+  if(!applied)return;
+  hips.position.copy(hipBase);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>b.quaternion.copy(f.base[i]));
+  applied=false;
+ }
+ function reset(){restore();initialized=false;resting=null;for(const f of feet){f.cycle=null;f.stance=false;}}
+ function land(out,yaw,i,d){
+  const p=landing(pos,yaw,i,d), centerX=pos.x+Math.sin(yaw)*d,centerZ=pos.z+Math.cos(yaw)*d;
+  for(const reach of [1,.7,.35,0]){
+   for(const pad of [1,.65,.30,0]){
+    const x=pos.x+(centerX-pos.x)*reach+(p.x-centerX)*pad,z=pos.z+(centerZ-pos.z)*reach+(p.z-centerZ)*pad;
+    const y=groundY(x,z);
+    if(y!=null){out.set(x,y+ANKLE,z);return;}
+   }
+  }
+  out.set(pos.x,pos.y+ANKLE,pos.z);
+ }
+ function aimBone(b,start,current,want,weight){
+  directionA.copy(current).sub(start).normalize();directionB.copy(want).sub(start).normalize();
+  if(directionA.lengthSq()<.99||directionB.lengthSq()<.99)return;
+  deltaQ.setFromUnitVectors(directionA,directionB);
+  b.getWorldQuaternion(boneQ);b.parent.getWorldQuaternion(parentQ).invert();
+  rot.copy(parentQ).multiply(deltaQ).multiply(boneQ);
+  b.quaternion.slerp(rot,weight);b.updateWorldMatrix(false,true);
+ }
+ function update(distance,weight,yaw,stepSound=true){
+  if(weight<.001)return null;
+  if(resting){resting=null;initialized=false;}
+  capture(yaw);
+  // Reserve some knee bend for the deck transition instead of snapping the hips to each foot.
+  hips.position.y-=.112*weight;actor.updateMatrixWorld(true);
+  const sharp=initialized&&Math.cos(yaw-previousYaw)<.34;
+  previousYaw=yaw;
+  for(let i=0;i<feet.length;i++){
+   const f=feet[i], t=stepAt(distance,i);
+   if(!initialized||sharp){
+    land(f.anchor,yaw,i,.24-t.phase*(2*STEP));f.from.copy(f.anchor);
+    land(f.destination,yaw,i,.257+(1-t.phase)*2*STEP);
+    f.cycle=t.cycle;f.stance=t.stance;
+   }
+   if(t.stance&&(!f.stance||f.cycle!==t.cycle)){
+    f.anchor.copy(f.destination);
+    if(stepSound&&weight>.43)onStep?.(f.anchor.x,f.anchor.z,i);
+   }
+   if(!t.stance&&f.stance){f.from.copy(f.anchor);land(f.destination,yaw,i,.261+(1-PLANT)*2*STEP);}
+   if(t.stance)end.copy(f.anchor);
+   else{
+    // Set anticipation in course-space, then hold the explicit sampled world contact on landing.
+    land(f.actual,yaw,i,.258+(1-t.phase)*2*STEP);
+    f.destination.lerp(f.actual,.18);
+    end.copy(f.from).lerp(f.destination,t.swing);
+    end.y=Math.max(end.y,(groundY(end.x,end.z)??Math.min(f.from.y,f.destination.y)-ANKLE)+ANKLE)+t.lift;
+   }
+   f.cycle=t.cycle;f.stance=t.stance;f.swing=t.swing;f.desired.copy(end);
+   f.slope=f.stance?groundSlope(groundY,end.x,end.z,yaw):0;
+  }
+  solve(weight,weight);lastWalkWeight=weight;lastHipDrop=hipBase.y-hips.position.y;
+  initialized=true;
+  return feet;
+ }
+ function capture(yaw){
+  actor.getWorldPosition(pos);actor.getWorldQuaternion(rootWorld);
+  forward.set(Math.sin(yaw),0,Math.cos(yaw));
+  hipBase.copy(hips.position);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>f.base[i].copy(b.quaternion));
+ }
+ function solve(weight,extraWeight){
+  let extraDrop=0;
+  for(const f of feet)if(f.stance||resting){
+   f.upper.getWorldPosition(hip);const end=f.desired;
+   const horizontal=Math.hypot(hip.x-end.x,hip.z-end.z), maxLength=f.a+f.b-.014;
+   const allowed=Math.sqrt(Math.max(.04,maxLength*maxLength-horizontal*horizontal));
+   extraDrop=Math.max(extraDrop,hip.y-end.y-allowed);
+  }
+  if(extraDrop>0){hips.position.y-=Math.min(.115,extraDrop)*extraWeight;actor.updateMatrixWorld(true);}
+  for(const f of feet){
+   end.copy(f.desired);
+   f.upper.getWorldPosition(hip);f.lower.getWorldPosition(knee);f.foot.getWorldPosition(ankle);
+   axis.copy(end).sub(hip);
+   const raw=axis.length();if(raw<1e-5)continue;axis.divideScalar(raw);
+   const length=reachableDistance(raw,f.a,f.b);
+   const along=(f.a*f.a-f.b*f.b+length*length)/(2*length);
+   bend.copy(forward).addScaledVector(axis,-forward.dot(axis)).normalize();
+   if(human&&!resting){
+    // Retain lateral knee travel from the recorded take instead of making every leg
+    // bend on the same forward plane. A planted boot still owns its world contact.
+    directionB.copy(knee).sub(hip).addScaledVector(axis,-directionA.copy(knee).sub(hip).dot(axis));
+    if(directionB.lengthSq()>.00004&&directionB.normalize().dot(bend)>.15)bend.lerp(directionB,f.stance?.24:.56).normalize();
+   }
+   const articulation=human&&!resting&&!f.stance?1-.24*Math.sin(Math.PI*(f.swing??0)):1;
+   const solveWeight=weight*articulation;
+   dir.copy(hip).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,f.a*f.a-along*along)));
+   end.copy(hip).addScaledVector(axis,length);
+   aimBone(f.upper,hip,knee,dir,solveWeight);
+   f.lower.getWorldPosition(knee);f.foot.getWorldPosition(ankle);
+   aimBone(f.lower,knee,ankle,end,solveWeight);
+   f.foot.parent.getWorldQuaternion(parentQ).invert();
+   rot.copy(parentQ).multiply(rootWorld).multiply(f.rest);
+   if(!f.stance||f.slope)rot.multiply(deltaQ.setFromAxisAngle(pitchAxis,(f.stance?-f.slope:.10)));
+   f.foot.quaternion.slerp(rot,solveWeight);f.foot.updateWorldMatrix(false,true);
+   f.foot.getWorldPosition(f.frameFoot);
+  }
+  applied=true;
+ }
+ function settle(dt,yaw,{reduced=false}={}){
+  if(!initialized)return null;
+  capture(yaw);
+  if(resting&&Math.hypot(pos.x-restCenter.x,pos.z-restCenter.z)>.22){reset();return null;}
+  const pivot=resting&&needsRepivot(yaw,resting.yaw);
+  if(!resting||pivot){
+   resting={time:0,yaw,drop:pivot?.041:lastHipDrop,fromWeight:pivot?1:lastWalkWeight};restCenter.copy(pos);
+   for(let i=0;i<feet.length;i++){
+    const f=feet[i],from=f.frameFoot, safe=Math.hypot(from.x-pos.x,from.z-pos.z)<SETTLE_LIMIT;
+    const y=groundY(from.x,from.z);
+    f.restFrom.copy(from);
+    // Keep the loaded boot at its contact through a small turn; the airborne one lands shorter.
+    const target=f.stance&&!pivot&&safe&&Number.isFinite(y)?from:landing(pos,yaw,i,i===0?.057:-.048);
+    f.restTo.fromArray(landingGround(groundY,target,pos));
+    f.restSwing=!f.stance||pivot||!safe;
+   }
+  }
+  resting.time=Math.min(REST_TIME,resting.time+Math.max(0,Math.min(.09,dt)));
+  const progress=reduced?1:eased(resting.time/REST_TIME);
+  hips.position.y-=resting.drop+(.041-resting.drop)*progress;actor.updateMatrixWorld(true);
+  for(const f of feet){
+   f.desired.fromArray(settlingFrame(f.restFrom,f.restTo,resting.time,{swing:f.restSwing,reduced}));
+   f.stance=!f.restSwing||progress>=.999;
+   if(f.stance){f.anchor.copy(f.restTo);f.slope=groundSlope(groundY,f.desired.x,f.desired.z,yaw);}
+  }
+  const strength=resting.fromWeight+(1-resting.fromWeight)*progress;
+  solve(strength,strength);return feet;
+ }
+ return {restore,reset,update,settle,sample(){
+  return feet.map(f=>({stance:f.stance, planted:f.anchor.toArray(), foot:f.foot.getWorldPosition(f.actual).toArray()}));
+ }};
+}

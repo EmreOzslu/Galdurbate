@@ -1,0 +1,7 @@
+# Ana oyun girişi · Gerçek insan yürüyüşü
+
+Önceki insan hareketi provası ana oyun linkini değiştirmiyor ve procedural ayak çözümü altında yalnız üst gövde kullanıyordu. Buradaki düzeltme ana giriş kaynak ağacı üzerine yalnız İzci yürüyüşünü taşır; varsayılan kamera, rıhtım, metinler, harita, koşullar, NPC modelleri ve kayıt biçimi aynı kalır.
+
+İnsan hareketinin kaynağı [Carnegie Mellon Graphics Lab](https://mocap.cs.cmu.edu/) çekimi **113_25**; Bruce Hahne BVH dönüşümü, kullanım notu [NOTICE](../tools/mocap/NOTICE.md). Blender/Three.js oyun rig’ine uyarlandı, 24 Hz örneklendi; ayak temasıyla uyumlu başlangıç seçildi. İç gövde ve altı bacak kemiği gerçek kayıttan dönüyor. Ayak basarken dünya koordinatına kilitlenir; salınımda kayıtlı diz hareketinin bir bölümü korunur. Kamera ve karakter kökü, kaydın ham X/Z hareketini takip etmez. Kalkış/fren/yönlenme kademeli, ayak sesi zemine basma anında. Az hareket seçeneğinde eski klip ve güvenli zemin teması devam eder. İnsan kaydının yüz veya parmak verisi yoktur; konuşma/çarpışma klipleri bu paketle değiştirilmedi.
+
+GitHub ana dalı değişmeden kaynak, test dalında. Aynı oyuna daha önce konmuş özel provaların HTML ve JS dosyaları korunur. Tarayıcı kanıtı ana bağlantıdaki gerçek `CapturedWalk` ve kaynak kimliği, Mira’ya dönüşte ayak teması, set–vapur rampası, kamara, kamp ve kayıt yeniden yükleme. Fiziksel iPad ölçümü değil. Ham BVH ayrı tutulur.
