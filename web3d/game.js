@@ -13,7 +13,7 @@ import {newPivot,updatePivot,pivotPose} from './pivot-turn.mjs';
 import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
 import {prepareClothRig,updateClothRig} from './cloth-contact.mjs';
 import {prepareFingerRig,articulateFingers} from './finger-rig.mjs';
-import {preparePortrait,dialogueBeat,applyPortrait,restorePortrait} from './portrait-acting.mjs';
+import {preparePortrait,compileDialogue,dialogueBeat,applyPortrait,restorePortrait} from './portrait-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
 import {prepareHeadStability,restoreHeadStability,applyHeadStability,measureHeadStability} from './head-stability.mjs';
 import {advanceRest,makeRestClips,newRestSchedule,restSnapshot,NPC_REST} from './idle-poses.mjs';
@@ -29,7 +29,7 @@ const key='veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
@@ -38,8 +38,8 @@ function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTim
 function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
 function toggleTrail(on){$('routeList').hidden=!on;$('routeToggle').setAttribute('aria-expanded',String(on));}
 function film(on){document.body.classList.toggle('cinematic',on);$('filmBars').hidden=!on;}
-function dialog(name,title,line,choices,id){if(id!==mode){dialogStart=tick;lastSceneShot=-1;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
-function close(){film(false);mode=null;$('panel').hidden=true;$('trail').hidden=!active;}
+function dialog(name,title,line,choices,id){if(id!==mode||$('dialog').textContent!==line){dialogStart=tick;lastSceneShot=-1;dialogueScore=(id==='mira'||(id==='camp'&&name.startsWith('Mira')))?compileDialogue(line):null;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
+function close(){film(false);mode=null;dialogueScore=null;$('panel').hidden=true;$('trail').hidden=!active;}
 function act(id){
  if(id==='mira'&&state.outcome){say('Mira kampa geçti.');return;}
  if(id==='mira')return dialog('Mira · iskele bekçisi','Dönen gemi','Karantina diyorlar. Ama vapur üç gündür görünen hiçbir kıyıya uğramadı. Listede kendi adımı gördüm.',[['“Mührü ve listeyi bulurum.”',()=>{state.met=true;save();close();}]],id);
@@ -153,7 +153,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  }
  mira.restIndex=advanceRest(mira.rest,dt,{active:active&&!dialogue&&mode!=='battle',reduced});
  guard.restIndex=advanceRest(guard.rest,dt,{active:active&&!mode,reduced});
- setClip(mira,shot?.play??'Idle');
+ setClip(mira,shot?(dialogueScore?shot.play:'Listen'):'Idle');
  if(dialogue)setClip(hero,'Listen');
  else if(!target&&!mode&&hero.current!=='Idle')setClip(hero,'Idle');
  if(!mode&&(guard.current==='Idle'||tick-guard.clipSince>.84))setClip(guard,'Idle');
@@ -175,7 +175,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  applyHeadStability(hero.headStability,dt,{locomotion:turnStep||hero.current==='Walk'?1:hero.current==='Idle'?.84:0,intentionalGaze:dialogue||mode==='battle'});
  applyHeadStability(mira.headStability,dt,{locomotion:miraStep?1:mira.current==='Idle'?.84:0,intentionalGaze:dialogue});
  applyHeadStability(guard.headStability,dt,{locomotion:guard.current==='Idle'?.84:0,intentionalGaze:mode==='battle'});
- const beat=dialogue?dialogueBeat(tick-dialogStart,shot?.play,reduced):null;
+ const beat=dialogue?dialogueBeat(tick-dialogStart,shot?.play,reduced,dialogueScore):null;
  applyPortrait(mira.portrait,beat?.speaker);applyPortrait(hero.portrait,beat?.listen);
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
@@ -190,7 +190,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   strideDistance=0;strideWeight=0;
  }
  for(const c of [hero,mira,guard]){
-  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:dialogue,npc:c!==hero,reduced});
+  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:c===mira&&!!dialogueScore&&shot?.play==='Talk',npc:c!==hero,reduced});
   updateClothRig(c.cloth,tick,dt,{reduced,wind:state.epilogue?.28:.65});
  }
  if(gaitProbe){

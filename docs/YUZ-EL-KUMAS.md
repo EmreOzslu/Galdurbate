@@ -1,0 +1,7 @@
+# Veyr: yüz, el ve kumaş (ikinci işçilik turu)
+
+- İzci başı ve arka omuz: göz altı, elmacık ve çene çevresinin hacmi; arka yağlı bez ve omuz derisi formu yeniden işlendi. Aynı lens ve ışıkla üç Blender görünümü karşılaştırıldı. İlk omuz denemesi 25 yeni pirinç/kumaş üçgen çifti oluşturdu ve kullanılmadı. Kabul edilen sürümde kontrol edilen yüzey çiftlerinin sayısı değişmedi. Yalnız altı konum/normal veri alanı değişti; beş yerel animasyonun 205 örneğindeki kemik değerleri tamamen aynı.
+- Mira’nın çene ve kaşları artık diyalog metnindeki hece, vurgu ve duraklara göre hareket ediyor; İzci’nin çene izi bunlardan bağımsız, dinleyici tepkisi cümle sonuna bağlı. İkisi aynı animasyon kaydını paylaşmıyor. Bu seslendirme ya da dudak senkronu değil.
+- İzci ve Mira’da eklem eksenleri elin başlangıç uzayında tutuluyor; dip ve orta segmentler ağırlıklı. Mevcut eldiven ağı bağımsız parmak ucu deformasyonunu desteklemiyor. Yürüyüş, dinleme ve konuşmada hareketli elle yığılan dönüşler aynı değil. Modelin ağırlık toplamları ve nötr el şekli korunuyor.
+- Kumaş koruması: gövde ve karşı kol zarfı, alt etekte çift bacak zarfı; omuz ve manşette sabit bağlantı. Renk ve gölge aynı verteks işlemini kullanıyor. Yerinde dönüşte küçük gecikmeli etek hareketi, sıçramada durum sıfırlama, hareket azaltmada rüzgâr animasyonu kapalı ama temas koruması aktif. Bu yaklaşık temas; tam kendine-çarpışma, GPU kumaş çözücüsü ve bütün pozlarda kusursuzluk iddiası yok.
+- Mevcut bölge, görevler, kayıt düzeni ve menüler korundu. Fiziksel iPad, performans ve Safari bu turda ölçülmedi.

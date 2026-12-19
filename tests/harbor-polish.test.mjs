@@ -6,7 +6,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareFingerRig,articulateFingers} from '../web3d/finger-rig.mjs';
 import {projectCapsule,prepareClothRig,updateClothRig} from '../web3d/cloth-contact.mjs';
-import {dialogueBeat,preparePortrait,applyPortrait,restorePortrait} from '../web3d/portrait-acting.mjs';
+import {compileDialogue,dialogueBeat,preparePortrait,applyPortrait,restorePortrait} from '../web3d/portrait-acting.mjs';
 import {createHarborDressing} from '../web3d/harbor-dressing.mjs';
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1});
 async function rig(n){
@@ -15,12 +15,14 @@ async function rig(n){
 }
 function meshes(r){const a=[];r.traverse(x=>{if(x.isSkinnedMesh)a.push(x);});return a;}
 function skinned(m,i){return m.applyBoneTransform(i,new Vector3().fromBufferAttribute(m.geometry.attributes.position,i)).applyMatrix4(m.matrixWorld);}
-test('real Scout and Mira gloves get ten driven and weighted digit roots; original rest mesh stays aligned',async()=>{
+test('real Scout and Mira gloves get driven proximal and middle finger joints; original rest mesh stays aligned',async()=>{
  for(const name of ['izci-form','mira-veyrliman']){
   const base=await rig(name),r=await rig(name), before=meshes(base), after=meshes(r);
   base.updateMatrixWorld(true);r.updateMatrixWorld(true);
   const hands=prepareFingerRig(r);
-  assert.equal(hands.counts.flat().length,10);assert(hands.counts.flat().every(n=>n>10),JSON.stringify(hands.counts));
+  assert.equal(hands.counts.flat().length,10);
+  assert(hands.segmentCounts.flat().every(n=>n[0]>0&&n[1]>0));
+  assert(hands.segmentCounts.flat().every(n=>(n[2]||0)===0),'existing glove surfaces do not support proven distal deformation');assert(hands.counts.flat().every(n=>n>10),JSON.stringify(hands.counts));
   let moved=0,sampled=0;const refs=[];
   for(let j=0;j<after.length;j++){
    const m=after[j],ids=m.geometry.attributes.skinIndex,w=m.geometry.attributes.skinWeight;
@@ -54,9 +56,10 @@ test('coat contact projects sample points to its capsule boundary and shares the
 });
 test('Mira and listener use separate timing, and dynamic face writes restore rig state',async()=>{
  const s=await rig('mira-veyrliman'),p=preparePortrait(s),initial=p.jaw.b.quaternion.toArray();
+ const cue=compileDialogue('Karantina diyorlar. Ama vapur üç gündür kıyıya uğramadı. Listede kendi adımı gördüm.');
  let jaw=0,nod=0,overlap=0;
  for(let i=0;i<900;i++){
-  const t=i/60,x=dialogueBeat(t,t<9?'Talk':'Listen');jaw=Math.max(jaw,x.speaker.jaw);nod=Math.max(nod,x.listen.pitch);
+  const t=i/60,x=dialogueBeat(t,t<9?'Talk':'Listen',false,cue);jaw=Math.max(jaw,x.speaker.jaw);nod=Math.max(nod,x.listen.pitch);
   assert.equal(x.listen.jaw,0);if(x.speaker.blink>.5&&x.listen.blink>.5)overlap++;
   applyPortrait(p,x.speaker);restorePortrait(p);assert.deepEqual(p.jaw.b.quaternion.toArray(),initial);
  }
