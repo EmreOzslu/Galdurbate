@@ -52,7 +52,7 @@ assert(p95<16, 'pelvis versus route p95 '+p95);
 console.log('PASS storefront body facing: '+walking.length+' actual game frames, '+p95.toFixed(2)+'° p95.');
 assert.deepEqual(errors,[]);
 const saved=await p.evaluate(k=>localStorage.getItem(k),key);
-await choose('Kamarayı incele');await p.locator('#cabin').waitFor();
+await choose('Kamarayı incele');await p.locator('#cabin').waitFor();await p.locator('#cabinLamp:not([disabled])').waitFor();
 await p.locator('#cabinLamp').evaluate(b=>b.click());await p.evaluate(()=>advance(260));
 await p.getByRole('button',{name:'Fener · Kapalı'}).waitFor();
 await p.locator('#cabinNote').evaluate(b=>b.click());await p.evaluate(()=>advance(260));
