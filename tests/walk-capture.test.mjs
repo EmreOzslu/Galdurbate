@@ -46,3 +46,40 @@ test('recorded pelvis and shoulders face actor travel rather than the capture st
   assert(low>.96,'forward heading with preserved natural twist: '+low);
  }finally{globalThis.self=S;globalThis.createImageBitmap=I;}
 });
+
+test('player held-head bias falls while torso counter-swing grows and lower-body curves stay byte-identical',async()=>{
+ const oldSelf=globalThis.self,oldImage=globalThis.createImageBitmap;globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1});
+ try{
+  const b=readFileSync(new URL('../web3d/assets/izci-form.glb',import.meta.url));
+  const {scene:root}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+  const legacy=capturedWalk(root,{body:false,neutralHead:false});
+  const edited=capturedWalk(root);
+  assert.equal(edited.heelFrame,legacy.heelFrame);assert.equal(edited.clip.duration,legacy.clip.duration);
+  const allowed=new Set(['Head.quaternion','Neck.quaternion','Spine.quaternion','Chest.quaternion']);
+  for(const [i,t] of edited.clip.tracks.entries()){
+   const prev=legacy.clip.tracks[i];
+   assert.deepEqual(t.times,prev.times);
+   if(!allowed.has(t.name))assert.deepEqual(t.values,prev.values,t.name);
+   else assert.deepEqual(t.values.slice(0,4),t.values.slice(-4),t.name+' seam');
+  }
+  const {Euler}=await import('three');
+  const restQ=root.getObjectByName('Head').getWorldQuaternion(new Quaternion()).invert();
+  function take(c){
+   const mix=new AnimationMixer(root);mix.clipAction(c).play();
+   let yaw=0,roll=0;const swing=[];
+   for(let j=0;j<96;j++){
+    mix.setTime(j*c.duration/96);
+    const hd=root.getObjectByName('Head').getWorldQuaternion(new Quaternion()).multiply(restQ);
+    const e=new Euler().setFromQuaternion(hd,'YXZ');yaw+=e.y/96;roll+=e.z/96;
+    swing.push(root.getObjectByName('UpperArmL').getWorldPosition(new Vector3()).z-root.getObjectByName('UpperArmR').getWorldPosition(new Vector3()).z);
+   }
+   mix.stopAllAction();mix.uncacheRoot(root);
+   return [Math.abs(yaw)*180/Math.PI,Math.abs(roll)*180/Math.PI,Math.max(...swing)-Math.min(...swing)];
+  }
+  const before=take(legacy.clip),after=take(edited.clip);
+  console.log(JSON.stringify({before,after}));
+  assert(after[0]<before[0]*.55&&after[0]<19);
+  assert(after[1]<before[1]*.62&&after[1]<12);
+  assert(after[2]>before[2]*1.22);
+ }finally{globalThis.self=oldSelf;globalThis.createImageBitmap=oldImage;}
+});

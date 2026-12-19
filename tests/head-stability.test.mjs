@@ -12,7 +12,7 @@ const measured=(state)=>absAngles(state.root.getWorldQuaternion(new Quaternion()
 test('real Scout and Mira: same captured walk no longer drives 56° neck yaw and 30° skull roll; motion tracks untouched',async()=>{
  for(const asset of ['izci-human','mira-atlas']){
   const m=await model(asset),root=m.scene,s=prepareHeadStability(root);
-  const mixer=new AnimationMixer(root),c=capturedWalk(root).clip;pulse(s);
+  const mixer=new AnimationMixer(root),c=capturedWalk(root,{body:false,neutralHead:false}).clip;pulse(s);
   const act=mixer.clipAction(c);act.play();
   const before=[0,0,0],after=[0,0,0];
   for(let i=0;i<120;i++){
