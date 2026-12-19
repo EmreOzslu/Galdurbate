@@ -6,6 +6,9 @@ import {STEP,PLANT,stepAt,landing,reachableDistance} from './gait.mjs';
 // The exported Scout bind boot sole is .046 m above its scene root;
 // bind ankle .15 m, so sole-relative ankle target is .104 m.
 const ANKLE=ANKLE_ABOVE_SURFACE;
+// First measured contact recovers into the ordinary distance clock exactly
+// at the next right boot landing. No phase offset survives this half stride.
+const FIRST_TOUCH=.23, SWING_HEIGHT=.063;
 export function playerFeet(actor,groundY,onStep,{human=false}={}){
  const hips=actor.getObjectByName('Hips');
  const legs=['L','R'].map(s=>['Thigh','Shin','Foot'].map(n=>actor.getObjectByName(n+s)));
@@ -15,19 +18,19 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  const feet=legs.map(([upper,lower,foot])=>({upper,lower,foot,a:lower.position.length(),b:foot.position.length(),
   rest:actorRest.clone().multiply(foot.getWorldQuaternion(new T.Quaternion())),
   anchor:new T.Vector3(),destination:new T.Vector3(),actual:new T.Vector3(),from:new T.Vector3(),cycle:null,stance:false,restFrom:new T.Vector3(),restTo:new T.Vector3(),frameFoot:new T.Vector3(),restSwing:false,slope:0,desired:new T.Vector3(),
-  yaw:null,restYaw:null, goalYaw:null,
+  yaw:null,restYaw:null, goalYaw:null,launchYaw:null,
   base:[upper,lower,foot].map(b=>b.quaternion.clone())}));
  const hipBase=hips.position.clone(),restCenter=new T.Vector3();
  const pos=new T.Vector3(),hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),end=new T.Vector3(),
   axis=new T.Vector3(),bend=new T.Vector3(),dir=new T.Vector3(),forward=new T.Vector3(),directionA=new T.Vector3(),directionB=new T.Vector3();
  const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),footWorld=new T.Quaternion();
- let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0,lastContactReserve=0;
+ let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0,lastContactReserve=0,launch=false;
  function restore(){
   if(!applied)return;
   hips.position.copy(hipBase);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>b.quaternion.copy(f.base[i]));
   applied=false;
  }
- function reset(){restore();initialized=false;lastContactReserve=0;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;f.yaw=null;f.restYaw=null;}}
+ function reset(){restore();initialized=false;launch=false;lastContactReserve=0;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;f.yaw=null;f.restYaw=null;}}
  function land(out,yaw,i,d){
   const p=landing(pos,yaw,i,d), centerX=pos.x+Math.sin(yaw)*d,centerZ=pos.z+Math.cos(yaw)*d;
   for(const reach of [1,.7,.35,0]){
@@ -47,11 +50,59 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   rot.copy(parentQ).multiply(deltaQ).multiply(boneQ);
   b.quaternion.slerp(rot,weight);b.updateWorldMatrix(false,true);
  }
+ function startLaunch(distance,yaw,measured){
+  launch=true;
+  for(let i=0;i<feet.length;i++){
+   const f=feet[i];
+   if(measured)f.from.copy(f.frameFoot);
+   else f.foot.getWorldPosition(f.from);
+   f.from.fromArray(landingGround(groundY,f.from,pos));
+   f.anchor.copy(f.from);f.launchYaw=f.yaw??yaw;
+   land(f.destination,yaw,i,(i===0?.31:STEP+.31)-distance);
+   f.stance=true;f.cycle=0;
+  }
+ }
+ function launchStep(distance,weight,yaw,stepSound){
+  hips.position.y-=.042;actor.updateMatrixWorld(true);
+  for(let i=0;i<feet.length;i++){
+   const f=feet[i];
+   // The following boot holds until the short leading boot has its own
+   // fixed ground point. The following boot then uses the ordinary target.
+   const stance=i===0?distance>=FIRST_TOUCH:distance<FIRST_TOUCH;
+   const p=i===0?distance/FIRST_TOUCH:(distance-FIRST_TOUCH)/(STEP-FIRST_TOUCH);
+   const k=Math.max(0,Math.min(1,p)), t=stepAt(distance,i);
+   if(stance){
+    if(!f.stance){
+     f.anchor.copy(f.destination);
+     if(stepSound&&weight>.43)onStep?.(f.anchor.x,f.anchor.z,i);
+    }
+    f.desired.copy(f.anchor);f.yaw=i===0?yaw:f.launchYaw;
+   }else{
+    // Retarget the airborne boot only. The horizontal contact of the
+    // support boot remains world-fixed, including an uphill first step.
+    if(i===1){land(f.actual,yaw,i,.31+(1-t.phase)*2*STEP);f.destination.lerp(f.actual,.23);}
+    f.desired.copy(f.from).lerp(f.destination,eased(k));
+    const floor=groundY(f.desired.x,f.desired.z);
+    if(Number.isFinite(floor))f.desired.y=Math.max(f.desired.y,floor+ANKLE);
+    f.desired.y+=(i===0?.042:SWING_HEIGHT)*Math.sin(Math.PI*k)**1.35;
+    f.yaw=f.launchYaw+shortAngle(yaw-f.launchYaw)*eased(k);
+   }
+   f.cycle=t.cycle;f.stance=stance;f.swing=k;
+   f.slope=stance?groundSlope(groundY,f.desired.x,f.desired.z,f.yaw):0;
+  }
+  solve(weight,1,1);lastContactReserve=1;lastWalkWeight=weight;lastHipDrop=hipBase.y-hips.position.y;
+  previousYaw=yaw;initialized=true;
+  return feet;
+ }
  function update(distance,weight,yaw,stepSound=true,contactReserve=0){
   if(weight<.001)return null;
+  const measured=initialized, start=human&&distance<STEP&&(!initialized||!!resting||!!pivoting);
   if(pivoting){pivoting=null;initialized=false;}
   if(resting){resting=null;initialized=false;}
   capture(yaw);
+  if(start)startLaunch(distance,yaw,measured);
+  if(launch&&distance<STEP)return launchStep(distance,weight,yaw,stepSound);
+  launch=false;
   // Reserve some knee bend for the deck transition instead of snapping the hips to each foot.
   const reserve=human?contactReserve:0;
   const contactWeight=weight+(1-weight)*reserve;
@@ -138,6 +189,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  }
  function pivot(plan){
   if(!plan)return null;
+  launch=false;
   capture(plan.yaw);
   const motion=pivotPose(plan);
   if(!pivoting||pivoting.id!==plan.id){
@@ -182,8 +234,18 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   initialized=true;lastWalkWeight=1;lastContactReserve=0;lastHipDrop=hipBase.y-hips.position.y;
   return feet;
  }
- function settle(dt,yaw,{reduced=false}={}){
-  if(!initialized)return null;
+ function settle(dt,yaw,{reduced=false,groundStart=false}={}){
+  launch=false;
+  if(!initialized){
+   if(!human||!groundStart)return null;
+   capture(yaw);
+   for(const f of feet){
+    f.foot.getWorldPosition(f.frameFoot);
+    f.frameFoot.fromArray(landingGround(groundY,f.frameFoot,pos));
+    f.stance=true;f.anchor.copy(f.frameFoot);f.yaw=yaw;
+   }
+   initialized=true;lastWalkWeight=1;lastHipDrop=.041;
+  }
   if(pivoting)pivoting=null;
   capture(yaw);
   if(resting&&Math.hypot(pos.x-restCenter.x,pos.z-restCenter.z)>.22){reset();return null;}

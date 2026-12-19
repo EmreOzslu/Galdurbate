@@ -195,15 +195,16 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
  else if(turnStep){feet?.pivot(turnStep);footPhase='pivot';strideDistance=0;strideWeight=0;}
  else if(target&&!mode){
-  if(strideWeight>.012){
+  const firstContact=walkData&&strideDistance>0&&strideDistance<.08;
+  if(strideWeight>.012||firstContact){
    // World contact only at the very end of a route; the capture clock is unchanged.
    const slowArrival=walkData&&!remaining.length&&strideDistance>.08
     ?smooth((.96-strideWeight)/.14)*smooth((.32-Math.hypot(target.x-hp.x,target.z-hp.z))/.25):0;
-   feet?.update(strideDistance,strideWeight,course,true,slowArrival);footPhase='walk';
+   feet?.update(strideDistance,Math.max(.001,strideWeight),course,true,slowArrival);footPhase=strideWeight>.012?'walk':'launch';
   }
  }
  else{
-  if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
+  if(feet?.settle(dt,hero.root.rotation.y,{reduced,groundStart:!!walkData&&!mode}))footPhase='settle';
   strideDistance=0;strideWeight=0;
  }
  for(const c of [hero,mira,guard]){

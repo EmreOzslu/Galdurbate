@@ -10,8 +10,14 @@ Taban: V28 özel oyun sürümünün kaynak dalı, `b0ec6b98fa6119e0cfc854f69a835
 
 ## Doğrulama
 
-- `npm test`: 52 test.
+- `npm test`: 53 test.
 - `node tools/anatomy/mira-grip-acceptance.mjs web3d/assets/mira-veyrliman.glb web3d /tmp/mira-acceptance`: GLB hazırsa farklı pozlarda ölçer; çıktı JSON’dur.
 - `tools/acceptance/check-gold.cjs`: gerçek Three.js sahnesinde iki ekran boyutu, yürü/dur/dön, Mira diyaloğu, iki bağımsız jest ve ana kayıt/mute koruması.
 - `tools/acceptance/gold/author-scout-brace.py`: özgün Blender hareketi; temassız poz provası.
 - Fiziksel iPad, sesli oyunculuk/lip sync, bütün karakterler için ayrı rig kabulü ve her pozda kumaş teması tamamlanmış sayılmaz.
+
+## İlk adım ve rampada yeniden kalkış
+
+Düz zeminde normal ilk adımda ölçülen destek ayağı kayması 45,503 mm’den sayısal ölçüm hassasiyeti içinde sıfıra indi. Rampada yeniden kalkışta yatay kayma 71,364 mm’den ölçüm hassasiyeti içinde sıfıra, destek ayağının referans yüzey sapması −55,982…+76,031 mm’den yaklaşık 0…+1,033 mm’ye indi. Yürüyüş kaydı, temas dizisinin devamı, yol bitişleri ve kamera korunur.
+
+26 cm’lik ayrı mikro adımda yatay kayma 45,503→5,842 mm; artçı ayağın tek karede zeminden açılması ayrı bir uç vakadır. Bu sonuç tüm kısa/adım yönlerini kapsamaz. Ayrıntı: [aynı sahne ve sabit saat A/B](yuruyus-ilk-adim-metrikleri.json).

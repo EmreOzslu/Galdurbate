@@ -1,0 +1,264 @@
+{
+  "scope": "Chromium WebGL with 760×440 touch-emulated viewport, fixed 60Hz clock; not FPS.",
+  "before": {
+    "flat_walk": {
+      "walk_frames": 117,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 45.503,
+      "brake_settle_planted_XZ_mm": 2.331,
+      "end_position_m": [
+        0,
+        0,
+        2
+      ]
+    },
+    "short_step": {
+      "walk_frames": 28,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 45.503,
+      "brake_settle_planted_XZ_mm": 2.055,
+      "end_position_m": [
+        0,
+        0,
+        2.26
+      ]
+    },
+    "turn": {
+      "first_frame_error_decreases": true,
+      "first_walk_frame": 56,
+      "initial_deg": 115.25,
+      "max_deg": 115.01
+    },
+    "close_talk": {
+      "entries": [
+        "mira",
+        "mira"
+      ],
+      "camera_fov_degrees": [
+        42,
+        42
+      ],
+      "scout_real_capture_ids": [
+        [
+          "79_70"
+        ],
+        [
+          "18_09",
+          "19_09"
+        ]
+      ],
+      "mira_real_capture_ids": [
+        [
+          "80_44"
+        ],
+        [
+          "19_08"
+        ]
+      ],
+      "mira_idle_after": [
+        "Rest/agirlik-sag",
+        "Rest/destek-sol"
+      ]
+    },
+    "ramp_stop": {
+      "walk_frames": 601,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 45.503,
+      "brake_settle_planted_XZ_mm": 0.748,
+      "end_position_m": [
+        4.76,
+        0.263,
+        10.27
+      ],
+      "support_min": {
+        "mm": -0.733,
+        "frame": 656,
+        "leg": "L",
+        "phase": "walk"
+      },
+      "support_max": {
+        "mm": 1.009,
+        "frame": 678,
+        "leg": "R",
+        "phase": "settle"
+      },
+      "swing_min": {
+        "mm": -2.604,
+        "frame": 656,
+        "leg": "R",
+        "phase": "walk"
+      },
+      "knee_min_deg": 14.37,
+      "knee_p05_deg": 21.34
+    },
+    "ramp_restart": {
+      "walk_frames": 59,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 71.364,
+      "brake_settle_planted_XZ_mm": 0.399,
+      "end_position_m": [
+        5.83,
+        0.477,
+        10.27
+      ],
+      "support_min": {
+        "mm": -55.982,
+        "frame": 7,
+        "leg": "L",
+        "phase": "walk"
+      },
+      "support_max": {
+        "mm": 76.031,
+        "frame": 3,
+        "leg": "R",
+        "phase": "walk"
+      },
+      "swing_min": {
+        "mm": 0.591,
+        "frame": 32,
+        "leg": "R",
+        "phase": "walk"
+      },
+      "knee_min_deg": 4.49,
+      "knee_p05_deg": 20.65
+    },
+    "browser_errors": []
+  },
+  "after": {
+    "flat_walk": {
+      "walk_frames": 117,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 0.0,
+      "brake_settle_planted_XZ_mm": 2.331,
+      "end_position_m": [
+        0,
+        0,
+        2
+      ]
+    },
+    "short_step": {
+      "walk_frames": 28,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 5.842,
+      "brake_settle_planted_XZ_mm": 4.248,
+      "end_position_m": [
+        0,
+        0,
+        2.26
+      ]
+    },
+    "turn": {
+      "first_frame_error_decreases": true,
+      "first_walk_frame": 56,
+      "initial_deg": 115.25,
+      "max_deg": 115.01
+    },
+    "close_talk": {
+      "entries": [
+        "mira",
+        "mira"
+      ],
+      "camera_fov_degrees": [
+        42,
+        42
+      ],
+      "scout_real_capture_ids": [
+        [
+          "79_70"
+        ],
+        [
+          "18_09",
+          "19_09"
+        ]
+      ],
+      "mira_real_capture_ids": [
+        [
+          "80_44"
+        ],
+        [
+          "19_08"
+        ]
+      ],
+      "mira_idle_after": [
+        "Rest/agirlik-sag",
+        "Rest/destek-sol"
+      ]
+    },
+    "ramp_stop": {
+      "walk_frames": 601,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 0.0,
+      "brake_settle_planted_XZ_mm": 0.748,
+      "end_position_m": [
+        4.76,
+        0.263,
+        10.27
+      ],
+      "support_min": {
+        "mm": -0.733,
+        "frame": 656,
+        "leg": "L",
+        "phase": "walk"
+      },
+      "support_max": {
+        "mm": 1.009,
+        "frame": 678,
+        "leg": "R",
+        "phase": "settle"
+      },
+      "swing_min": {
+        "mm": -2.604,
+        "frame": 656,
+        "leg": "R",
+        "phase": "walk"
+      },
+      "knee_min_deg": 14.37,
+      "knee_p05_deg": 21.34
+    },
+    "ramp_restart": {
+      "walk_frames": 59,
+      "capture": "113_25",
+      "launch_planted_XZ_mm": 0.0,
+      "brake_settle_planted_XZ_mm": 0.399,
+      "end_position_m": [
+        5.83,
+        0.477,
+        10.27
+      ],
+      "support_min": {
+        "mm": -0.0,
+        "frame": 0,
+        "leg": "R",
+        "phase": "launch"
+      },
+      "support_max": {
+        "mm": 1.033,
+        "frame": 76,
+        "leg": "L",
+        "phase": "settle"
+      },
+      "swing_min": {
+        "mm": 0.13,
+        "frame": 16,
+        "leg": "L",
+        "phase": "walk"
+      },
+      "knee_min_deg": 12.65,
+      "knee_p05_deg": 21.34
+    },
+    "browser_errors": []
+  },
+  "checks": {
+    "same_walk_capture": true,
+    "same_waypoints": true,
+    "retarget_handles_first_frame": true,
+    "same_dialogue_play_and_camera": true,
+    "flat_stop_under_5mm": true,
+    "flat_launch_under_5mm": true,
+    "ramp_arrival_loaded_within_15mm": true,
+    "ramp_arrival_swing_no_new_penetration": true,
+    "ramp_restart_loaded_within_15mm": true,
+    "ramp_restart_swing_no_new_penetration": true,
+    "zero_browser_errors": true
+  }
+}
