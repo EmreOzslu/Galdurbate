@@ -1,3 +1,4 @@
+import {addFloodGauge} from './flood-gauge.js';
 import {addWatchDesk} from './watch-desk.js';
 import {wharfMaps,installWharfWood} from './wharf-materials.js';
 /** Kayıp Gelgit — original procedural harbor staging. +X east, +Z seaward; units in metres. */
@@ -32,7 +33,7 @@ export function createWorld(THREE, scene) {
       return col;
     }`;
   scene.background=new THREE.Color(0x5d737b);
-  scene.fog=new THREE.FogExp2(0x6d8288,.0155);
+  scene.fog=new THREE.FogExp2(0x6d8288,.0190);
   const world=new THREE.Group();
   world.name="Veyr · Lower harbor";scene.add(world);addWatchDesk(THREE,world);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(105,28,16),new THREE.ShaderMaterial({
@@ -432,6 +433,7 @@ export function createWorld(THREE, scene) {
     b(copper,10.15+Math.cos(a)*.125,1.43+Math.sin(a)*.125,1.08,.28,.036,.042,0,0,a);
   }
   c(copper,10.15,1.43,1.08,.15,.09,.15,Math.PI/2);
+  const floodGauge=addFloodGauge(THREE,world);
   // Ferry hull derived from transverse sections. Sloped bow, round ribs and flat deck.
   const boatX=8.0,boatZ=8.6;
   const sections=[[-4.7,.59,.16],[-4.1,1.48,.62],[-2.8,1.93,1.12],[0,2.04,1.23],[2.4,1.86,1.02],[3.7,1.28,.56],[4.38,.71,.24],[4.86,.07,.48]];
@@ -744,6 +746,7 @@ export function createWorld(THREE, scene) {
     seaMat.uniforms.uTime.value=t;
     const gateGoal=opened?1.63:.39;
     floodDoor.position.y=lerp(floodDoor.position.y,gateGoal,1-Math.exp(-Math.min(.05,dt||.016)*2.4));
+    floodGauge.move((floodDoor.position.y-.39)/1.24);
     const seaGoal=opened?-.56:-.76;
     sea.position.y=lerp(sea.position.y,seaGoal,1-Math.exp(-Math.min(.05,dt||.016)*.85));
     seaMat.uniforms.uSeaLevel.value=sea.position.y;

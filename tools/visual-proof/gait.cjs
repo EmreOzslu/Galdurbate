@@ -2,7 +2,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const assert
 const url=(process.argv[2]||'http://127.0.0.1:8186/prova/')+'?adim=1';
 const isPreview=new URL(url).pathname.startsWith('/prova/');
 const isMotion=new URL(url).pathname.startsWith('/prova/hareket/');
-const key=isMotion?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const isDecision=new URL(url).pathname.startsWith('/prova/karar/');
+const key=isDecision?'veyr-web3d-karar-v1':isMotion?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 (async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 try{const p=await b.newPage({viewport:{width:980,height:640},hasTouch:true});p.setDefaultTimeout(30000);const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await p.addInitScript(()=>{let cb,t;const W=WebGL2RenderingContext.prototype;for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const fn=W[key];W[key]=function(...args){if(!window.stepping)return fn.apply(this,args);};}window.requestAnimationFrame=f=>(cb=f,1);window.advance=(n,waitPanel=false)=>{t??=performance.now();const data=[];for(let i=0;i<n;i++){if(waitPanel&&!document.querySelector('#panel').hidden)break;window.stepping=i<n-1;const f=cb;cb=null;f?.(t+=16.66667);if(window.__veyrGait)data.push(window.__veyrGait);}window.stepping=false;return data;};});
