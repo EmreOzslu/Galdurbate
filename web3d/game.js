@@ -9,7 +9,7 @@ import {createCabin} from './cabin.js';
 import {STEP,smooth} from './gait.mjs';
 import {playerFeet} from './player-feet.js';
 import {aimBody,motionStep,startMotion,turnLimit,projectionFactor} from './motion-driver.mjs';
-import {newPivot,updatePivot} from './pivot-turn.mjs';
+import {newPivot,updatePivot,pivotPose} from './pivot-turn.mjs';
 import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
 const pace=startMotion(),heroPivot=newPivot(),miraPivot=newPivot(),gaitProbe=new URLSearchParams(location.search).get('adim')==='1';
@@ -53,8 +53,24 @@ function updateBattle(){
  dialog('Taktik sıra · set','Kıyı muhafızı',`Can ${b.hp}/5 · Muhafız ${b.enemy}/3 · Yakınlık ${b.guard-b.hero} adım. İki adım ilerleyip işaret kolunu çekersen dövüşmeden geçebilirsin.`,[['İlerle',()=>turn('move'),b.guard-b.hero<=1],['Vur',()=>turn('attack'),b.guard-b.hero!==1],['Savun',()=>turn('block')],['Kolu çek',()=>turn('lever'),b.hero<2],['Geri çekil',()=>turn('retreat')]],'battle');
 }
 function turn(a){if(!battleStep(state.battle,a))return;tone(a==='attack'?91:148,.15);const b=state.battle;const p=battlePoint(b.hero,b.guard);hero.root.position.set(...p.hero);guard.root.position.set(...p.guard);hero.root.rotation.y=-Math.PI/2;guard.root.rotation.y=Math.PI/2;setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();}
+function restoreTurnBody(ch){for(const j of ch?.turnBones??[])if(j.applied){j.b.quaternion.copy(j.saved);j.applied=false;}}
+const turnQ=new T.Quaternion(),turnBasis=new T.Quaternion(),turnAxis=new T.Vector3(),worldUp=new T.Vector3(0,1,0);
+function turnBody(ch,plan){
+ if(!plan||!ch?.turnBones)return;
+ const {lead,arms}=pivotPose(plan),direction=plan.swing===0?1:-1;
+ for(const j of ch.turnBones){
+  j.saved.copy(j.b.quaternion);j.applied=true;
+  j.b.parent.getWorldQuaternion(turnBasis).invert();
+  turnAxis.copy(worldUp).applyQuaternion(turnBasis);
+  const amount=reduced?.45:1;
+  const rad=amount*(j.family==='arm'?arms*direction*j.amount:lead*j.amount);
+  j.b.quaternion.premultiply(turnQ.setFromAxisAngle(turnAxis,rad));j.b.updateWorldMatrix(false,true);
+ }
+}
 function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}const fade=char.current==='Walk'&&name!=='Walk'?.23:.13;if(old&&old!==action)old.fadeOut(fade);action.reset().fadeIn(fade).play();char.current=name;}
-function character(copy,tint){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null};setClip(c,'Idle');return c;}
+function character(copy,tint){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
+  const b=m.getObjectByName(n);return b?.parent?[{b,amount,family,saved:new T.Quaternion(),applied:false}]:[];
+ });const c={root:m,mixer,clips,current:null,turnBones};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
 function session(){
  if(active)return;active=true;$('splash').hidden=true;live.forEach(id=>$(id).hidden=false);sound.begin();refresh();if(hasSave&&state.epilogue)say('Kayıt geri yüklendi · Veyr hâlâ açık');else if(hasSave)say('Yolculuğa bıraktığın yerden devam ediyorsun.');
@@ -69,9 +85,9 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   const next=remaining[0], yaw=Math.atan2(dx,dz), nextYaw=next?Math.atan2(next.x-target.x,next.z-target.z):undefined;
   const angleError=Math.abs(Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y)));
   const steer=angleError>1.18?Math.max(.27,1-angleError*.24):1;
-  turnStep=walkData?updatePivot(heroPivot,dt,{heading:hero.root.rotation.y,target:yaw,allow:d>.08}):null;
+  turnStep=walkData?updatePivot(heroPivot,dt,{heading:hero.root.rotation.y,target:yaw,allow:d>.08,support:feet?.support?.(),speed:moveSpeed}):null;
   if(turnStep){
-   hero.root.rotation.y=turnStep.yaw;course=yaw;moveSpeed=0;pace.v=0;pace.a=0;pace.yawRate=turnStep.sign*1.5;
+   hero.root.rotation.y=turnStep.yaw;course=yaw;moveSpeed=0;pace.v=0;pace.a=0;pace.yawRate=0;
    setClip(hero,'Idle');
   }else{
   moveSpeed=motionStep(pace,d+(next?1.0:0),dt,{limit:turnLimit(d,yaw,nextYaw)});
@@ -105,8 +121,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   const mh=Math.atan2(vx,vz),hh=Math.atan2(-vx,-vz);
   const prevM=mira.root.rotation.y,prevH=hero.root.rotation.y;
   if(walkData){
-   miraStep=updatePivot(miraPivot,dt,{heading:prevM,target:mh});
-   turnStep=updatePivot(heroPivot,dt,{heading:prevH,target:hh});
+   miraStep=updatePivot(miraPivot,dt,{heading:prevM,target:mh,support:miraFeet?.support?.()});
+   turnStep=updatePivot(heroPivot,dt,{heading:prevH,target:hh,support:feet?.support?.()});
   }
   mira.root.rotation.y=miraStep?.yaw??setTurn(prevM,mh,dt);
   hero.root.rotation.y=turnStep?.yaw??setTurn(prevH,hh,dt);
@@ -120,13 +136,14 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  faceFill.intensity+=((dialogue?2.0:0)-faceFill.intensity)*enter;
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();miraFeet?.restore();
- for(const c of [hero,mira,guard]){restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
+ for(const c of [hero,mira,guard]){restoreTurnBody(c);restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
  if(hero.mocap||mira.mocap){
   const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
   const slope=near!=null&&far!=null?(far-near)/.24:0;
-  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
-  changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!miraStep,reduced,turn:miraStep?.sign??0});
+  changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,lockPose:!!turnStep,speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
+  changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!miraStep,reduced,lockPose:!!miraStep,turn:miraStep?.sign??0});
  }
+ turnBody(hero,turnStep);turnBody(mira,miraStep);
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.68):0;
@@ -140,7 +157,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   strideDistance=0;strideWeight=0;
  }
  if(gaitProbe)window.__veyrGait={position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u},mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null};
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);

@@ -63,6 +63,15 @@ function start(s,kind,input){
 export function changeMotionLayer(s,dt,input){
  if(!s)return;
  dt=Math.max(0,Math.min(.085,dt||0));
+ if(input.lockPose){
+  // Blend the earlier upper-body layer out instead of starting an unrelated
+  // take halfway through the already timed support step.
+  for(const j of s.list){
+   j.base.copy(j.bone.quaternion);j.last.slerp(neutral,decay(dt,20));j.bone.quaternion.multiply(j.last);
+  }
+  if(s.wanted!==null){s.serial++;s.wanted=null;s.playing=null;s.record=null;s.elapsed=0;}
+  s.applied=true;return;
+ }
  const kind=controlCue(s.cue,dt,{...input,role:s.role});
  if(!kind){
   if(s.wanted!==null){s.serial++;s.wanted=null;s.playing=null;s.record=null;s.elapsed=0;}

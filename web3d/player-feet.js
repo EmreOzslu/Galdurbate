@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {pivotPose,shortAngle} from './pivot-turn.mjs';
 import {REST_TIME,SETTLE_LIMIT,ANKLE_ABOVE_SURFACE,settlingFrame,groundSlope,needsRepivot,landingGround,eased} from './ground-settle.mjs';
 import {STEP,PLANT,stepAt,landing,reachableDistance} from './gait.mjs';
 
@@ -14,18 +15,19 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  const feet=legs.map(([upper,lower,foot])=>({upper,lower,foot,a:lower.position.length(),b:foot.position.length(),
   rest:actorRest.clone().multiply(foot.getWorldQuaternion(new T.Quaternion())),
   anchor:new T.Vector3(),destination:new T.Vector3(),actual:new T.Vector3(),from:new T.Vector3(),cycle:null,stance:false,restFrom:new T.Vector3(),restTo:new T.Vector3(),frameFoot:new T.Vector3(),restSwing:false,slope:0,desired:new T.Vector3(),
+  yaw:null,restYaw:null, goalYaw:null,
   base:[upper,lower,foot].map(b=>b.quaternion.clone())}));
  const hipBase=hips.position.clone(),restCenter=new T.Vector3();
  const pos=new T.Vector3(),hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),end=new T.Vector3(),
   axis=new T.Vector3(),bend=new T.Vector3(),dir=new T.Vector3(),forward=new T.Vector3(),directionA=new T.Vector3(),directionB=new T.Vector3();
- const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0);
+ const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),footWorld=new T.Quaternion();
  let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0;
  function restore(){
   if(!applied)return;
   hips.position.copy(hipBase);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>b.quaternion.copy(f.base[i]));
   applied=false;
  }
- function reset(){restore();initialized=false;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;}}
+ function reset(){restore();initialized=false;resting=null;pivoting=null;for(const f of feet){f.cycle=null;f.stance=false;f.yaw=null;f.restYaw=null;}}
  function land(out,yaw,i,d){
   const p=landing(pos,yaw,i,d), centerX=pos.x+Math.sin(yaw)*d,centerZ=pos.z+Math.cos(yaw)*d;
   for(const reach of [1,.7,.35,0]){
@@ -76,7 +78,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
     end.y=Math.max(end.y,(groundY(end.x,end.z)??Math.min(f.from.y,f.destination.y)-ANKLE)+ANKLE)+t.lift;
    }
    f.cycle=t.cycle;f.stance=t.stance;f.swing=t.swing;f.desired.copy(end);
-   f.slope=f.stance?groundSlope(groundY,end.x,end.z,yaw):0;
+   f.yaw=null;f.slope=f.stance?groundSlope(groundY,end.x,end.z,yaw):0;
   }
   solve(weight,weight);lastWalkWeight=weight;lastHipDrop=hipBase.y-hips.position.y;
   initialized=true;
@@ -119,7 +121,9 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
    f.lower.getWorldPosition(knee);f.foot.getWorldPosition(ankle);
    aimBone(f.lower,knee,ankle,end,solveWeight);
    f.foot.parent.getWorldQuaternion(parentQ).invert();
-   rot.copy(parentQ).multiply(rootWorld).multiply(f.rest);
+   if(f.yaw==null)footWorld.copy(rootWorld);
+   else footWorld.setFromAxisAngle(up,f.yaw);
+   rot.copy(parentQ).multiply(footWorld).multiply(f.rest);
    if(!f.stance||f.slope)rot.multiply(deltaQ.setFromAxisAngle(pitchAxis,(f.stance?-f.slope:.10)));
    f.foot.quaternion.slerp(rot,solveWeight);f.foot.updateWorldMatrix(false,true);
    f.foot.getWorldPosition(f.frameFoot);
@@ -129,6 +133,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  function pivot(plan){
   if(!plan)return null;
   capture(plan.yaw);
+  const motion=pivotPose(plan);
   if(!pivoting||pivoting.id!==plan.id){
    const hadContact=initialized||!!pivoting;
    pivoting={id:plan.id,landed:false};resting=null;
@@ -138,21 +143,31 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
     const isSwing=i===plan.swing,from=f.restFrom;
     const goal=isSwing?landing(pos,plan.targetYaw,i,.043):from;
     f.restTo.fromArray(landingGround(groundY,goal,pos));f.restSwing=isSwing;
+    f.restYaw=f.yaw??plan.fromYaw;
+    // A loaded sole keeps its incoming heading. Only the airborne boot
+    // changes heading; the foot becomes the stable support next segment.
+    f.goalYaw=isSwing?plan.targetYaw:f.restYaw;
     if(!isSwing)f.restFrom.copy(f.restTo);
    }
   }
-  hips.position.y-=.073+.025*Math.sin(Math.PI*plan.u);
+  hips.position.y-=.053+.035*motion.load;
   // Tiny load over the support leg; feet remain fixed in world coordinates.
   const support=feet[1-plan.swing].restTo;
   axis.set(support.x-pos.x,0,support.z-pos.z);
   hips.parent.getWorldQuaternion(parentQ).invert();
-  axis.applyQuaternion(parentQ).multiplyScalar(.14*Math.sin(Math.PI*plan.u));
+  axis.applyQuaternion(parentQ).multiplyScalar(.27*motion.load);
   hips.position.add(axis);actor.updateMatrixWorld(true);
   for(const f of feet){
-   f.desired.fromArray(settlingFrame(f.restFrom,f.restTo,plan.u*REST_TIME,{swing:f.restSwing,reduced:false}));
+   f.desired.copy(f.restFrom).lerp(f.restTo,f.restSwing?motion.swing:0);
+   if(f.restSwing){
+    const floor=groundY(f.desired.x,f.desired.z);
+    if(Number.isFinite(floor))f.desired.y=Math.max(f.desired.y,floor+ANKLE);
+    f.desired.y+=motion.lift;
+   }
+   f.yaw=f.restYaw+shortAngle(f.goalYaw-f.restYaw)*motion.footYaw;
    f.stance=!f.restSwing||plan.settled;
    if(f.stance)f.anchor.copy(f.restTo);
-   f.slope=f.stance?groundSlope(groundY,f.desired.x,f.desired.z,plan.yaw):0;
+   f.slope=f.stance?groundSlope(groundY,f.desired.x,f.desired.z,f.yaw):0;
   }
   solve(1,1);
   if(plan.settled&&!pivoting.landed){
@@ -172,7 +187,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
    for(let i=0;i<feet.length;i++){
     const f=feet[i],from=f.frameFoot, safe=Math.hypot(from.x-pos.x,from.z-pos.z)<SETTLE_LIMIT;
     const y=groundY(from.x,from.z);
-    f.restFrom.copy(from);
+    f.restFrom.copy(from);f.goalYaw=yaw;f.restYaw=f.yaw;
     // Keep the loaded boot at its contact through a small turn; the airborne one lands shorter.
     const target=f.stance&&!pivot&&safe&&Number.isFinite(y)?from:landing(pos,yaw,i,i===0?.057:-.048);
     f.restTo.fromArray(landingGround(groundY,target,pos));
@@ -185,12 +200,14 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   for(const f of feet){
    f.desired.fromArray(settlingFrame(f.restFrom,f.restTo,resting.time,{swing:f.restSwing,reduced}));
    f.stance=!f.restSwing||progress>=.999;
+   if(f.restYaw!=null&&f.restSwing)f.yaw=f.restYaw+shortAngle(f.goalYaw-f.restYaw)*progress;
    if(f.stance){f.anchor.copy(f.restTo);f.slope=groundSlope(groundY,f.desired.x,f.desired.z,yaw);}
   }
   const strength=resting.fromWeight+(1-resting.fromWeight)*progress;
   solve(strength,strength);return feet;
  }
- return {restore,reset,update,settle,pivot,sample(){
-  return feet.map(f=>({stance:f.stance, planted:f.anchor.toArray(), foot:f.foot.getWorldPosition(f.actual).toArray()}));
+ return {restore,reset,update,settle,pivot,support(){return !initialized||feet[0].stance===feet[1].stance?null:feet[0].stance?0:1;},sample(){
+  return feet.map(f=>({stance:f.stance, planted:f.anchor.toArray(), foot:f.foot.getWorldPosition(f.actual).toArray(),
+   yaw:f.yaw, bootQ:f.foot.getWorldQuaternion(footWorld).toArray()}));
  }};
 }

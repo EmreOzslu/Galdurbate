@@ -1,0 +1,8 @@
+# Dönüş: taban, ağırlık, adım
+Önceki sürüm destek bileğinin konumunu sabit tutuyordu, ama ayağın açısını her karede gövdenin dönüşüne eşitliyordu. Normal iskele → Mira rotasında tabanın dünya yönü kendi temas aralığında 56,448° döndü. Yeni çözüm tabanın açısını da ayrı kilitler; bu rotada ölçülen değişim 0,000°. Bu tek rota ölçümü doğal görünümün nihai onayı değildir.
+
+- Dar dönüş, sol/sağ koşu ve 180° yön değişimi farklı adım sayısı kullanır. Keskin dönüşte mevcut destek seçilir, sonra ağırlık diğer ayağa aktarılır; havadaki ayak yeni yöne döner.
+- Gövde, bel üstü, omuz ve kollar aynı fazda çalışır. Yüksek açılı dönüş sırasında bağımsız üst gövde kaydı başlatılmaz; önceki katkı kademeli iner.
+- Dönüş zamanlama girdileri: CMU insan hareketi 16_17, 69_22, 38_04, 104_32. Ham klipler veya BG3 varlıkları eklenmedi. Bunlar ölçülen yön eğrileridir; yeni dönüş bütünüyle bir mocap klibi değildir.
+- Teknik karşılaştırmalar: [Epic Lyra](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-in-lyra-sample-game-in-unreal-engine), [Ubisoft For Honor / GDC](https://gdcvault.com/play/1022985/Motion-Matching-and-The-Road), [Ubisoft La Forge](https://www.ubisoft.com/en-us/studio/laforge/news/6xXL85Q3bF2vEj76xmnmIu/introducing-learned-motion-matching). [Larian şehir turu](https://www.youtube.com/watch?v=t0uYhTLPGLQ) bu çalışmadaki tarayıcıda oynatılamadı; yüzlerce oyun videosu izlenmiş sayılmaz.
+- Kabul: 25 Node testi; gerçek iki oyun modeli; 30/60/120 Hz zaman adımları ve ±60/90/120/165/180°; A/B iskele rotası; Mira/rampa/kamara/kamp/kayıt. Dokunma emülasyonu fiziksel iPad testi değildir.

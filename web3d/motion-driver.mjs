@@ -54,6 +54,9 @@ export function aimBody(state,current,course,dt,moveSpeed){
  const delta=angle(course-current), max=7.2-1.9*clamp(moveSpeed/MAX_SPEED,0,1);
  const desired=clamp(delta*12,-max,max);
  state.yawRate=near(state.yawRate,desired,72*dt);
+ // Cancel momentum from a superseded steering command. It must not
+ // rotate away from the newest destination, especially across ±π.
+ if(state.yawRate*delta<0)state.yawRate=0;
  const proposed=state.yawRate*dt;
  if(Math.abs(proposed)>=Math.abs(delta)){
   state.yawRate=0;return current+delta;
