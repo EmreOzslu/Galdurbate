@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {shotAt,setTurn,lensFor} from './director.mjs';
+import {shotAt,setTurn,lensFor,dialogueFrame,dialogueLights} from './director.mjs';
 import {makeSound} from './sound.js';
 import {prepareFace,beforeFaceMixer,applyFace} from './performance.mjs';
 import {prepareCloth,beforeClothMixer,driveCloth} from './cloth.mjs';
@@ -25,8 +25,8 @@ const touch=matchMedia('(pointer:coarse)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPreview=/^\/prova(?:\/|$)/.test(location.pathname);
 const motionPreview=/^\/prova\/hareket(?:\/|$)/.test(location.pathname);
-const decisionPreview=/^\/prova\/durus(?:\/|$)/.test(location.pathname);
-const key=decisionPreview?'veyr-web3d-durus-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
+const decisionPreview=/^\/prova\/adim-temasi(?:\/|$)/.test(location.pathname);
+const key=decisionPreview?'veyr-web3d-adim-temasi-v1':motionPreview?'veyr-web3d-motion-v1':isPreview?'veyr-web3d-prove-gait-v1':'veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
@@ -35,6 +35,8 @@ try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
 const gaitProbe=new URLSearchParams(location.search).get('adim')==='1';
+let panelCover=0;
+function measureDialoguePanel(){const panel=$('panel');panelCover=panel.hidden?0:Math.max(0,1-panel.getBoundingClientRect().top/Math.max(1,innerHeight));}
 function tone(hz,vol=.1,decay=.26){const audio=sound.context;if(!audio||silent)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*.54,t+decay);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+decay);o.connect(g).connect(audio.destination);o.start();o.stop(t+decay+.02);}catch{}}
 function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTimeout(()=>$('status').textContent='',2600);}
 function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
@@ -101,7 +103,7 @@ function turn(a){
  tone(a==='attack'?91:148,.15);
  setClip(hero,a==='attack'?'Gesture':'Guard');updateBattle();
 }
-function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}if(old&&old!==action)old.fadeOut(.14);action.reset().fadeIn(.14).play();char.current=name;}
+function setClip(char,name){if(!char||name===char.current)return;const action=char.clips[name]||char.clips.Idle;if(!action)return;const old=char.clips[char.current]||char.clips.Idle;if(old===action&&char.current){char.current=name;return;}const duration=char.current==='Walk'&&name!=='Walk'?.24:.14;if(old&&old!==action)old.fadeOut(duration);action.reset().fadeIn(duration).play();char.current=name;}
 function character(copy,tint,role){const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};for(const a of copy.animations)clips[a.name]=mixer.clipAction(role==='izci'&&!reduced?harborIdle(a):a);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});scene.add(m);const c={root:m,mixer,clips,current:null,face:role?prepareFace(m,role):null,cloth:role?prepareCloth(m,role):null,human:role?prepareWeight(m,role):null};setClip(c,'Idle');return c;}
 function spill(){if(barrel){barrel.applyImpulse({x:-3.8,y:2.8,z:3.1},true);barrel.applyTorqueImpulse({x:1,y:.8,z:.4},true);}}
 function session(){
@@ -146,9 +148,10 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  hero.root.rotation.y=setTurn(hero.root.rotation.y,Math.atan2(-vx,-vz),dt);}
  setClip(mira,shot?.play??'Idle');if(dialogue)setClip(hero,'Listen');
  sound.ambience(now/1000,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
- const enter=1-Math.exp(-dt*7);portraitLight.intensity+=( (dialogue?4.75:0)-portraitLight.intensity)*enter;
- faceFill.intensity+=((dialogue?1.38:0)-faceFill.intensity)*enter;
- if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
+ const enter=1-Math.exp(-dt*7),lights=shot?dialogueLights(shot,hp,mp):null;
+ portraitLight.intensity+=((lights?.keyPower??0)-portraitLight.intensity)*enter;
+ faceFill.intensity+=((lights?.fillPower??0)-faceFill.intensity)*enter;
+ if(lights){portraitLight.position.set(...lights.key);faceFill.position.set(...lights.fill);}
  feet?.restore();
  for(const c of [hero,mira,guard]){beforeFaceMixer(c?.face);restoreScoutPosture(c?.posture);beforeClothMixer(c?.cloth);beforeWeight(c?.human);c?.mixer.update(dt);}
  const beat=tick-dialogStart;
@@ -161,24 +164,25 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  for(const c of [mira,hero])driveCloth(c.cloth,tick,dt,{wet:!state.epilogue,reduce:reduced,active});
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.75):0;
  strideWeight+=(strideTarget-strideWeight)*(1-Math.exp(-dt*(strideTarget>strideWeight?16:21)));
- if(mode||strideWeight<.025){feet?.reset();strideWeight=0;if(!target)strideDistance=0;}
- else feet?.update(strideDistance,strideWeight,course,Boolean(target));
- if(gaitProbe)window.__veyrGait={position:hp.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,
-  target:target&&{...target},feet:strideWeight>0?feet?.sample():null,mode};
+ let footPhase='none';
+ if(!active||mode==='battle'){feet?.reset();strideWeight=0;strideDistance=0;}
+ else if(target&&!mode){if(strideWeight>.012){feet?.update(strideDistance,strideWeight,course,true);footPhase='walk';}}
+ else{
+  if(feet?.settle(dt,hero.root.rotation.y,{reduced}))footPhase='settle';
+  strideDistance=0;strideWeight=0;
+ }
+ if(gaitProbe)window.__veyrGait={position:hp.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode};
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
  stage.update(tick,dt,{...state,flooded:state.route==='vana',sky:state.epilogue?'clear':'rain',reducedMotion:reduced});
- const fov=lensFor(camera.aspect,shot);
+ const framing=shot?dialogueFrame(shot,hp,mp,{aspect:camera.aspect,panelCover}):null;
+ const fov=framing?.fov??lensFor(camera.aspect,null);
  if(Math.abs(fov-camera.fov)>.01){camera.fov+=(fov-camera.fov)*(1-Math.exp(-elapsed*9));camera.updateProjectionMatrix();}
  if(!active){aim.set(1.5,.45,2.9);desired.set(15.5+Math.sin(tick*.15)*1.2,7.9,18.4+Math.cos(tick*.13)*1.15);}
- else if(shot){
-  const reverse=shot.framing==='reverse',paired=shot.framing==='paired',focus=reverse?hp:mp;
-  const sx=reverse?-vx:vx,sz=reverse?-vz:vz,off=shot.side*(reverse?-1:1);
-  aim.set(paired?mp.x+vx*.49:focus.x,shot.focus,paired?mp.z+vz*.49:focus.z);
-  desired.set(focus.x+sx*shot.dist-sz*off,shot.height,focus.z+sz*shot.dist+sx*off);
-  if(paired){desired.x-=sz*.83;desired.z+=sx*.83;}
- }else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
+ else if(framing){aim.set(...framing.aim);desired.set(...framing.position);}
+ else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
  else{aim.set(hp.x,.55,hp.z);desired.set(hp.x+Math.sin(angle)*11*zoom,10.2*zoom,hp.z+Math.cos(angle)*11*zoom);}
  const cut=shot&&lastSceneShot!==shot.id&&lastSceneShot>=0&&!reduced;lastSceneShot=shot?.id??-1;
  desired.lerp(camera.position,reduced||cut?0:Math.exp(-elapsed*6.2));
@@ -191,6 +195,7 @@ async function boot(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
+ const panelWatch=new ResizeObserver(measureDialoguePanel);panelWatch.observe($('panel'));addEventListener('resize',measureDialoguePanel,{passive:true});
  turnBoard=new T.Group();turnBoard.visible=false;
  const turnTile=new T.RingGeometry(.235,.270,32);
  for(let i=0;i<5;i++){const m=new T.Mesh(turnTile,new T.MeshBasicMaterial({color:0x668583,transparent:true,depthWrite:false,opacity:.35}));
@@ -214,6 +219,6 @@ async function boot(){
  $('cabin').addEventListener('keydown',()=>sound.begin());
  $('cabinStart').addEventListener('click',()=>sound.begin());
  const params=new URLSearchParams(location.search);if(params.get('kamara')==='1')void cabin.open('menu',$('cabinStart'));else if(params.get('atlas')==='1')atlas.open($('atlasStart'));else if(params.get('karakter')==='1')comparison.open($('compareStart'));
- $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'İzci Duruşu · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
+ $('start').onclick=session;$('start').disabled=false;$('start').childNodes[0].textContent=hasSave?'Yolculuğa devam et ':'İskeleye in ';$('load').textContent=isPreview?'Adım Teması · prova kaydı ayrıdır':'3B sahne hazır · dokunmatik veya fare';requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('load').textContent='3B sahne başlatılamadı. WebGL 2 etkin bir tarayıcıyla yeniden aç.';});

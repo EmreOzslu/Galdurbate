@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed',r=>failed.push(r.url()));
   page.on('response',r=>{if(r.ok()&&r.url().includes('.glb'))assets.add(r.url());});
-  await page.goto((process.argv[2]||'http://127.0.0.1:8271/prova/durus/')+'?karakter=1&izci=1');
+  await page.goto((process.argv[2]||'http://127.0.0.1:8271/prova/adim-temasi/')+'?karakter=1&izci=1');
   await page.getByText('Aynı hareket · aynı lens · aynı ışık',{exact:true}).waitFor({timeout:20000});
   assert([...assets].some(x=>x.includes('izci-posture')));assert([...assets].some(x=>x.includes('izci-human')));
   for(const label of ['Dinleme','Profil','Yürüyüş','Yüz']){
