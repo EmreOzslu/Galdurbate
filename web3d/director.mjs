@@ -17,3 +17,11 @@ export function shotAt(t,portrait=false,reduce=false){
 }
 export function setTurn(current,target,dt){return current+Math.atan2(Math.sin(target-current),Math.cos(target-current))*(1-Math.exp(-Math.max(0,dt)*8));}
 export function lensFor(aspect,shot){return (aspect<.8?52:42)+(shot?.framing==='speaker'?-5:0);}
+
+// Keep the cos/sin offset and the lens intact. A compact touch screen gets
+// a closer base framing; a conversation still moves 15% closer than that base.
+export function exploreDistance(width,height,touch,conversation=false){
+ const shortSide=Math.min(width,height);
+ const focus=touch&&Number.isFinite(shortSide)?Math.min(1,Math.max(0,(620-shortSide)/240)):0;
+ return (1-.105*focus)*(conversation?.85:1);
+}

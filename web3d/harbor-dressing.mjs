@@ -15,7 +15,7 @@ export function createHarborDressing(T,root){
  });
  for(const [x,z] of [[1.85,4.4],[4.13,6.72],[1.9,8.4],[4.12,9.65]]){boards.push([x,.13,z,.14,.11,.62]);for(const dz of [-.20,.20])rivets.push([x,.192,z+dz,.052,.022,.052]);}
  const box=new T.BoxGeometry(1,1,1);
- batch('roof-verges',box,0x392b28,ridge);batch('dock-repair-boards',box,0x68503f,boards);batch('weathered-fasteners',box,0x556662,rivets);
+ batch('roof-verges',box,0x392b28,ridge);batch('weathered-fasteners',box,0x556662,rivets);
  const geo=new T.PlaneGeometry(.21,.31),mat=new T.MeshStandardMaterial({color:0x8b4f39,roughness:1,side:T.DoubleSide,forceSinglePass:true});
  const flags=[[1.68,.53,6.94],[4.30,.63,8.7]].map(([x,y,z])=>{const holder=new T.Group();holder.position.set(x,y,z);const cloth=new T.Mesh(geo,mat);cloth.position.set(.092,-.14,0);holder.add(cloth);group.add(holder);return holder;});
  // A single station-repair net layer, anchored in the existing rack
@@ -33,6 +33,31 @@ export function createHarborDressing(T,root){
  const lines=new T.BufferGeometry();lines.setAttribute('position',new T.Float32BufferAttribute(knot,3));
  const fibers=new T.LineSegments(lines,new T.LineBasicMaterial({color:0x857867,transparent:true,opacity:.67,depthWrite:false}));
  fibers.name='Hand-mended dock nets';group.add(fibers);
+ // Two working mooring lines loop around the existing post and lie on the dock.
+ // Both are one baked mesh; no collision surface or animation is added.
+ const positions=[],normals=[],grit=[];
+ const boardTint=new T.Color(0x68503f),ropeTint=new T.Color(0x75614d);
+ const colorize=(c,count)=>{for(let i=0;i<count;i++)grit.push(c.r,c.g,c.b);};
+ const board=box.toNonIndexed(),bpos=board.attributes.position,bnorm=board.attributes.normal;
+ for(const [x,y,z,sx,sy,sz] of boards){
+  for(let j=0;j<bpos.count;j++){
+   positions.push(x+bpos.getX(j)*sx,y+bpos.getY(j)*sy,z+bpos.getZ(j)*sz);
+   normals.push(bnorm.getX(j),bnorm.getY(j),bnorm.getZ(j));
+  }
+  colorize(boardTint,bpos.count);
+ }
+ board.dispose();
+ for(const [x,z,side] of [[1.86,4.04,-1],[4.15,5.88,1]]){
+  const points=[];
+  for(let i=0;i<=16;i++){const t=i/16,a=t*Math.PI*1.58+side*.7;points.push(new T.Vector3(x+.205*Math.cos(a),.403-.035*t,z+.205*Math.sin(a)));}
+  const end=points.at(-1);points.push(end.clone().lerp(new T.Vector3(x-side*.23,.09,z+.44),.50));
+  for(let i=0;i<=27;i++){const t=i/27,a=t*Math.PI*4.35-Math.PI*.63,r=.19-.117*t;
+   points.push(new T.Vector3(x-side*.23+r*Math.cos(a),.092+.014*t,z+.48+r*Math.sin(a)));}
+  const tube=new T.TubeGeometry(new T.CatmullRomCurve3(points,false,'centripetal'),52,.0145,5,false);
+  const plain=tube.toNonIndexed();positions.push(...plain.attributes.position.array);normals.push(...plain.attributes.normal.array);colorize(ropeTint,plain.attributes.position.count);tube.dispose();plain.dispose();
+ }
+ const mooringMesh=new T.BufferGeometry();mooringMesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));mooringMesh.setAttribute('normal',new T.Float32BufferAttribute(normals,3));mooringMesh.setAttribute('color',new T.Float32BufferAttribute(grit,3));
+ const mooring=new T.Mesh(mooringMesh,new T.MeshStandardMaterial({vertexColors:true,roughness:.90}));mooring.name='Working hemp lines on existing ferry posts';mooring.receiveShadow=true;group.add(mooring);
  let last=-1,stopped=false;
  return {group,update(t,state={}){const frozen=!!(state.reducedMotion||state.interior);
  if(frozen){if(!stopped){for(const f of flags)f.rotation.y=.07;stopped=true;}return;}

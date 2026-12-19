@@ -128,12 +128,33 @@ export function createWorld(THREE, scene) {
         float film=smoothstep(.31,.70,coarse+washed*.18+catchment)*(1.-cover*.94)*uRainWet;
         float weathering=smoothstep(.38,.8,coarse);
         diffuseColor.rgb*=mix(vec3(.90,.96,1.04),vec3(1.08,1.01,.79),weathering*.63);
+        // Ferry landing: staggered blue-grey dressing stones, cut into the
+        // original textured quay. A tapered apron ends in ordinary market paving.
+        float apronDepth=clamp((2.53-ws.y)/4.15,0.,1.);
+        float apronCenter=mix(3.00,2.44,smoothstep(.20,.94,apronDepth));
+        float side=abs(ws.x-apronCenter);
+        float apronWidth=mix(1.14,.94,apronDepth);
+        float wearEdge=(washed-.50)*.145;
+        float apron=1.-smoothstep(apronWidth-.145,apronWidth+.165,side+wearEdge);
+        apron*=smoothstep(-1.56,-.99,ws.y)*(1.-smoothstep(2.52,2.64,ws.y));
+        float rim=smoothstep(apronWidth-.29,apronWidth-.11,side);
+        float course=(ws.y+.38)/.44;
+        float across=(ws.x+floor(course)*.397)/.77;
+        float joint=min(min(fract(course),1.-fract(course))*.44,
+          min(fract(across),1.-fract(across))*.77);
+        float jointAA=max(fwidth(joint)*.43,.007);
+        float stone=smoothstep(.012-jointAA,.012+jointAA,joint);
+        float courseTint=.86+.23*h2(vec2(floor(across),floor(course))+2.7);
+        vec3 setts=mix(vec3(.074,.083,.082),vec3(.196,.213,.221)*courseTint,stone);
+        setts*=mix(1.,.72,rim);
+        diffuseColor.rgb=mix(diffuseColor.rgb,setts,apron*.79);
+        roughnessFactor=mix(roughnessFactor,.85-stone*.16,apron*.75);
         diffuseColor.rgb*=mix(1.,.52,film);
         diffuseColor.rgb+=vec3(.004,.009,.011)*film;
         roughnessFactor=clamp(roughnessFactor*(.86+washed*.22)-film*.47+cover*.08,.23,.98);
       `);
   };
-  quayMaterial.customProgramCacheKey=()=> 'veyr-quay-atlas-wetting-1';
+  quayMaterial.customProgramCacheKey=()=> 'veyr-quay-atlas-wetting-2-ferry-apron';
   const slate=surface(0x4d5e63,'stone',.64);
   const slateRoof=(()=>{const previous=seed;try{return surface(0x4d5e63,'slate',.64);}finally{seed=previous;}})();
   // Local rain sheen responds to an actual world-space wetness field, not duplicate UV noise.
@@ -591,7 +612,16 @@ export function createWorld(THREE, scene) {
       uniform float uTime; uniform float uWeather; uniform float uFlash; varying vec3 wPos; varying vec3 wNormal; varying float foam;
       ${atmosphereGLSL}
       void main(){
-        vec3 n=normalize(wNormal+vec3(sin(wPos.x*11.+wPos.z*5.+uTime*2.)*.033,0.,cos(wPos.z*13.-wPos.x*3.+uTime*1.7)*.031));
+        // Separate the capillary glints from the longer swell. A slow, two-axis
+        // phase field breaks the aligned highlights without changing sea geometry.
+        vec2 xy=wPos.xz;
+        float drift=sin(dot(xy,vec2(.47,.81))+uTime*.42);
+        float crossDrift=cos(dot(xy,vec2(-.77,.39))-uTime*.31);
+        float fineA=dot(xy,vec2(7.9,3.4))+uTime*2.2+2.65*drift;
+        float fineB=dot(xy,vec2(-2.7,10.1))-uTime*1.53+2.15*crossDrift;
+        float microAA=1.-smoothstep(.46,1.55,max(fwidth(fineA),fwidth(fineB)));
+        vec3 n=normalize(wNormal+microAA*vec3(.024*sin(fineA)+.012*cos(fineB),0.,
+                                                .022*cos(fineB)-.010*sin(fineA)));
         vec3 v=normalize(cameraPosition-wPos);
         float fres=pow(1.-max(0.,dot(n,v)),4.);
         float fade=smoothstep(10.,80.,length(cameraPosition-wPos));
@@ -607,8 +637,9 @@ export function createWorld(THREE, scene) {
         float harbor=(1.-smoothstep(.028,.23+edgeAA,wetEdge))*broken;
         float returnWash=(1.-smoothstep(.12,.69,wetEdge))*smoothstep(.08,.46,wetEdge);
         float tide=foam*max(0.,sin(wPos.x*6.1+wPos.z*2.1+uTime*.21));
-        float swell=sin(wPos.x*.35 + sin(wPos.z*.31+uTime*.21)*1.6+uTime*.14)*sin(wPos.z*.53-wPos.x*.11);
-        col+=vec3(.013,.029,.022)*swell;
+        float swell=.58*sin(dot(xy,vec2(.37,.21))+drift*.46+uTime*.15)
+                   +.42*sin(dot(xy,vec2(-.23,.54))+crossDrift*.71-uTime*.19);
+        col+=vec3(.009,.017,.016)*swell;
         col=mix(col,vec3(.45,.55,.51),harbor*.36+tide*.06);
         col+=vec3(.021,.043,.039)*returnWash*(.55+.45*fray);
         float warm=0.;
@@ -616,7 +647,9 @@ export function createWorld(THREE, scene) {
           float x=float(i)*5.4-4.0;
           warm+=exp(-abs(wPos.x-x+.23*sin(wPos.z*3.+uTime))*2.1-abs(wPos.z-2.6)*.36);
         }
-        col+=vec3(.27,.12,.035)*warm*(.52+.24*sin(wPos.z*16.+uTime*3.))*(1.-fres*.4);
+        float shimmer=.54+.15*microAA*sin(fineA*.67+crossDrift)
+                          +.07*microAA*cos(fineB*.51-drift);
+        col+=vec3(.25,.115,.035)*warm*shimmer*(1.-fres*.4);
         vec3 horizonMix=mix(vec3(.145,.226,.238),vec3(.118,.155,.175),uWeather);
         col=mix(col,horizonMix,fade*.94);
         gl_FragColor=vec4(col,1.);

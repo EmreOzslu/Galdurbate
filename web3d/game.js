@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {shotAt,setTurn,lensFor} from './director.mjs';
+import {shotAt,setTurn,lensFor,exploreDistance} from './director.mjs';
 import {makeSound} from './sound.js';
 import {createComparison} from './compare.js';
 import {createAtlas} from './atlas.js';
@@ -22,6 +22,7 @@ const pace=startMotion(),heroPivot=newPivot(),miraPivot=newPivot(),gaitProbe=new
 import {createBarrelPhysics} from './harbor-physics.mjs';
 import {newFrameQuality,advanceFrameQuality} from './frame-quality.mjs';
 import {createWorld} from './world.js';
+import {guardIdleCue,guardReadyTracks} from './guard-idle.mjs';
 import {actors,points,walkable,battlePoint,path} from './map.js';
 import {fresh,restore,objective,route,resolve,reserveEnding,battleStart,battleStep} from './rules.mjs';
 const $=s=>document.getElementById(s), live=['hud','controls','trail'];
@@ -92,7 +93,12 @@ function setClip(char,name){
 }
 function character(copy,tint,role){
  const m=clone(copy.scene);const mixer=new T.AnimationMixer(m),clips={};
- for(const a of copy.animations)clips[a.name]=mixer.clipAction(a);
+ for(const a of copy.animations){
+  if(role==='guard'&&a.name==='Guard'){
+   const tracks=guardReadyTracks(a.tracks);
+   if(tracks.length)clips.Guard=mixer.clipAction(new T.AnimationClip('Guard/ready',a.duration,tracks));
+  }else clips[a.name]=mixer.clipAction(a);
+ }
  m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(tint&&o.material.name.toLowerCase().match(/coat|cloth|leather|wool|linen|tunic/)){o.material=o.material.clone();o.material.color.lerp(new T.Color(tint),.32);}}});
  const rest=newRestSchedule(role),restActions=makeRestClips(m,{staticBreath:reduced}).map(c=>mixer.clipAction(c));
  scene.add(m);const turnBones=[['Spine',.22],['Chest',.38],['Neck',.16],['Head',.40],['CollarL',.38,'arm'],['CollarR',-.38,'arm'],['UpperArmL',-.54,'arm'],['UpperArmR',.54,'arm']].flatMap(([n,amount,family])=>{
@@ -162,7 +168,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  setClip(mira,actingCue?(dialogueScore?actingCue.play:'Listen'):'Idle');
  if(dialogue)setClip(hero,'Listen');
  else if(!target&&!mode&&hero.current!=='Idle')setClip(hero,'Idle');
- if(!mode&&(guard.current==='Idle'||tick-guard.clipSince>.84))setClip(guard,'Idle');
+ const guardCue=guardIdleCue(mode,guard.current,tick-guard.clipSince);
+ if(guardCue.clip)setClip(guard,guardCue.clip);
  sound.ambience(tick,Math.max(0,1-(Math.abs(hp.z-3)*.11)),dialogue,hp.z<-6.8);
  const enter=1-Math.exp(-dt*7);portraitLight.intensity+=((dialogue?5.20:0)-portraitLight.intensity)*enter;
  faceFill.intensity+=((dialogue?1.46:active?.62:0)-faceFill.intensity)*enter;
@@ -180,7 +187,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  turnBody(hero,turnStep);turnBody(mira,miraStep);
  applyHeadStability(hero.headStability,dt,{locomotion:turnStep||hero.current==='Walk'?1:hero.current==='Idle'?.84:0,intentionalGaze:dialogue||mode==='battle'});
  applyHeadStability(mira.headStability,dt,{locomotion:miraStep?1:mira.current==='Idle'?.84:0,intentionalGaze:dialogue});
- applyHeadStability(guard.headStability,dt,{locomotion:guard.current==='Idle'?.84:0,intentionalGaze:mode==='battle'});
+ applyHeadStability(guard.headStability,dt,guardCue.head);
  const beat=dialogue?dialogueBeat(tick-dialogStart,actingCue?.play,reduced,dialogueScore):null;
  applyPortrait(mira.portrait,beat?.speaker);applyPortrait(hero.portrait,beat?.listen);
  const targetMira=dialogue&&mira.portrait.head?mira.portrait.head.b.getWorldPosition(faceTowardMira):null;
@@ -228,7 +235,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
  else{
   // Scale the existing hero-centred camera offset, not its angle, lens or wheel zoom.
-  const distance=(dialogue||mode==='set')?.85:1;
+  const distance=exploreDistance(innerWidth,innerHeight,touch,dialogue||mode==='set');
   aim.set(hp.x,.55,hp.z);
   desired.set(aim.x+Math.sin(angle)*11*zoom*distance,aim.y+(10.2*zoom-aim.y)*distance,aim.z+Math.cos(angle)*11*zoom*distance);
  }
