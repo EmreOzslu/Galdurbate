@@ -29,7 +29,7 @@ const key='veyr-web3d-save-v1';
 let state=fresh(), hasSave=false;
 try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));hasSave=true;}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
-let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,lastSceneShot=-1,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
+let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
@@ -38,7 +38,7 @@ function say(s){clearTimeout(msgTimer);$('status').textContent=s;msgTimer=setTim
 function refresh(){$('objective').textContent=objective(state);const notes=[state.manifest?'Yolcu listesi':null,state.seal?'Sahte mühür':null,state.route?'Rota: '+state.route:null].filter(Boolean);$('journal').hidden=!active||!notes.length;$('journal').textContent=notes.join(' · ');const list=$('routeList');list.replaceChildren();for(const [id,p] of Object.entries(points)){if((id==='mira'&&state.outcome)||(id==='ferry'&&!state.route)||(id==='camp'&&!state.outcome))continue;const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>{toggleTrail(false);hover=id;select(p.x,p.z);};list.append(button);}}
 function toggleTrail(on){$('routeList').hidden=!on;$('routeToggle').setAttribute('aria-expanded',String(on));}
 function film(on){document.body.classList.toggle('cinematic',on);$('filmBars').hidden=!on;}
-function dialog(name,title,line,choices,id){if(id!==mode||$('dialog').textContent!==line){dialogStart=tick;lastSceneShot=-1;dialogueScore=(id==='mira'||(id==='camp'&&name.startsWith('Mira')))?compileDialogue(line):null;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
+function dialog(name,title,line,choices,id){if(id!==mode||$('dialog').textContent!==line){dialogStart=tick;dialogueScore=(id==='mira'||(id==='camp'&&name.startsWith('Mira')))?compileDialogue(line):null;}film(id==='mira'||id==='camp');$('trail').hidden=true;toggleTrail(false);mode=id;target=null;remaining=[];if(id!=='battle')setClip(hero,'Idle');$('interact').hidden=true;$('panel').hidden=false;$('speaker').textContent=name;$('dialog-title').textContent=title;$('dialog').textContent=line;$('choices').replaceChildren();for(const [label,fn,disabled] of choices){const b=document.createElement('button');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);$('choices').append(b);}const btn=$('choices').querySelector('button:not([disabled])');if(btn&&!touch)btn.focus({preventScroll:true});}
 function close(){film(false);mode=null;dialogueScore=null;$('panel').hidden=true;$('trail').hidden=!active;}
 function act(id){
  if(id==='mira'&&state.outcome){say('Mira kampa geçti.');return;}
@@ -134,7 +134,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  }else{moveSpeed=0;pace.v=0;pace.a*=Math.exp(-dt*15);pace.yawRate*=Math.exp(-dt*18);}
  if(active&&!mode&&!target&&moved===0){const p=hero.root.position;p.y+=((stage.groundY(p.x,p.z)??p.y)-p.y)*(1-Math.exp(-dt*20));}
  if(active&&!mode){const id=nearInteract(), dom=$('interact');if(dom.dataset.spot!==id&&id){dom.dataset.spot=id;dom.replaceChildren();const b=document.createElement('button');b.textContent=points[id].name;b.onclick=()=>act(id);dom.append(b);}if(!id)dom.dataset.spot='';dom.hidden=!id;}
- const dialogue=mode==='mira'||mode==='camp', shot=dialogue?shotAt(tick-dialogStart,camera.aspect<.8,reduced):null;
+ const dialogue=mode==='mira'||mode==='camp', actingCue=dialogue?shotAt(tick-dialogStart,camera.aspect<.8,reduced):null;
  const hp=hero.root.position,mp=mira.root.position;
  const dx=hp.x-mp.x,dz=hp.z-mp.z,len=Math.hypot(dx,dz);
  const vx=len>.20?dx/len:.34,vz=len>.20?dz/len:.94;
@@ -153,7 +153,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  }
  mira.restIndex=advanceRest(mira.rest,dt,{active:active&&!dialogue&&mode!=='battle',reduced});
  guard.restIndex=advanceRest(guard.rest,dt,{active:active&&!mode,reduced});
- setClip(mira,shot?(dialogueScore?shot.play:'Listen'):'Idle');
+ setClip(mira,actingCue?(dialogueScore?actingCue.play:'Listen'):'Idle');
  if(dialogue)setClip(hero,'Listen');
  else if(!target&&!mode&&hero.current!=='Idle')setClip(hero,'Idle');
  if(!mode&&(guard.current==='Idle'||tick-guard.clipSince>.84))setClip(guard,'Idle');
@@ -175,7 +175,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  applyHeadStability(hero.headStability,dt,{locomotion:turnStep||hero.current==='Walk'?1:hero.current==='Idle'?.84:0,intentionalGaze:dialogue||mode==='battle'});
  applyHeadStability(mira.headStability,dt,{locomotion:miraStep?1:mira.current==='Idle'?.84:0,intentionalGaze:dialogue});
  applyHeadStability(guard.headStability,dt,{locomotion:guard.current==='Idle'?.84:0,intentionalGaze:mode==='battle'});
- const beat=dialogue?dialogueBeat(tick-dialogStart,shot?.play,reduced,dialogueScore):null;
+ const beat=dialogue?dialogueBeat(tick-dialogStart,actingCue?.play,reduced,dialogueScore):null;
  applyPortrait(mira.portrait,beat?.speaker);applyPortrait(hero.portrait,beat?.listen);
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
@@ -190,7 +190,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
   strideDistance=0;strideWeight=0;
  }
  for(const c of [hero,mira,guard]){
-  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:c===mira&&!!dialogueScore&&shot?.play==='Talk',npc:c!==hero,reduced});
+  articulateFingers(c.finger,tick,{walk:c.current==='Walk',talk:c===mira&&!!dialogueScore&&actingCue?.play==='Talk',npc:c!==hero,reduced});
   updateClothRig(c.cloth,tick,dt,{reduced,wind:state.epilogue?.28:.65});
  }
  if(gaitProbe){
@@ -203,20 +203,18 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
  stage.update(tick,dt,{...state,flooded:state.route==='vana',sky:state.epilogue?'clear':'rain',reducedMotion:reduced});
- const fov=lensFor(camera.aspect,shot);
+ const fov=lensFor(camera.aspect);
  if(Math.abs(fov-camera.fov)>.01){camera.fov+=(fov-camera.fov)*(1-Math.exp(-elapsed*9));camera.updateProjectionMatrix();}
  if(!active){aim.set(1.5,.45,2.9);desired.set(15.5+Math.sin(tick*.15)*1.2,7.9,18.4+Math.cos(tick*.13)*1.15);}
- else if(shot){
-  const reverse=shot.framing==='reverse',paired=shot.framing==='paired',focus=reverse?hp:mp;
-  const sx=reverse?-vx:vx,sz=reverse?-vz:vz,off=shot.side*(reverse?-1:1);
-  aim.set(paired?mp.x+vx*.49:focus.x,shot.focus,paired?mp.z+vz*.49:focus.z);
-  desired.set(focus.x+sx*shot.dist-sz*off,shot.height,focus.z+sz*shot.dist+sx*off);
-  if(paired){desired.x-=sz*.83;desired.z+=sx*.83;}
- }else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
- else{aim.set(hp.x,.55,hp.z);desired.set(hp.x+Math.sin(angle)*11*zoom,10.2*zoom,hp.z+Math.cos(angle)*11*zoom);}
- const cut=shot&&lastSceneShot!==shot.id&&lastSceneShot>=0&&!reduced;lastSceneShot=shot?.id??-1;
- desired.lerp(camera.position,reduced||cut?0:Math.exp(-elapsed*6.2));
- camera.position.copy(desired);look.lerp(aim,reduced||cut?1:1-Math.exp(-elapsed*7.4));camera.lookAt(look);
+ else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
+ else{
+  // Scale the existing hero-centred camera offset, not its angle, lens or wheel zoom.
+  const distance=(dialogue||mode==='set')?.85:1;
+  aim.set(hp.x,.55,hp.z);
+  desired.set(aim.x+Math.sin(angle)*11*zoom*distance,aim.y+(10.2*zoom-aim.y)*distance,aim.z+Math.cos(angle)*11*zoom*distance);
+ }
+ desired.lerp(camera.position,reduced?0:Math.exp(-elapsed*6.2));
+ camera.position.copy(desired);look.lerp(aim,reduced?1:1-Math.exp(-elapsed*7.4));camera.lookAt(look);
  renderer.render(scene,camera);
 }
 async function boot(){
