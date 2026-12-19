@@ -23,6 +23,7 @@ import {createBarrelPhysics} from './harbor-physics.mjs';
 import {newFrameQuality,advanceFrameQuality} from './frame-quality.mjs';
 import {createWorld} from './world.js';
 import {guardIdleCue,guardReadyTracks} from './guard-idle.mjs';
+import {dialogueProjection,approachProjection} from './dialogue-framing.mjs';
 import {actors,points,walkable,battlePoint,path} from './map.js';
 import {fresh,restore,objective,route,resolve,reserveEnding,battleStart,battleStep} from './rules.mjs';
 const $=s=>document.getElementById(s), live=['hud','controls','trail'];
@@ -35,6 +36,7 @@ const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:nul
 let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, last=performance.now(),tick=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
 const faceTowardMira=new T.Vector3(),faceTowardScout=new T.Vector3();
+let dialogueBox=null,projectionX=0,projectionY=0;
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent),physics=createBarrelPhysics();
 let requestedSceneryPhysics=false;
@@ -178,11 +180,12 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  if(dialogue){portraitLight.position.set(mp.x+vx*.8-vz*.85,2.31,mp.z+vz*.8+vx*.85);faceFill.position.set(mp.x+vx*.35+vz*.64,1.83,mp.z+vz*.35-vx*.64);}
  feet?.restore();miraFeet?.restore();
  for(const c of [hero,mira,guard]){restorePortrait(c.portrait);restoreHeadStability(c?.headStability);restoreTurnBody(c);restoreMotionLayer(c?.mocap);c?.mixer.update(dt);}
- if(hero.mocap||mira.mocap){
+ if(hero.mocap||mira.mocap||guard.mocap){
   const a=.12*Math.sin(course),b=.12*Math.cos(course),near=stage.groundY(hp.x-a,hp.z-b),far=stage.groundY(hp.x+a,hp.z+b);
   const slope=near!=null&&far!=null?(far-near)/.24:0;
   changeMotionLayer(hero.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!turnStep,reduced,lockPose:!!turnStep||!!(walkData&&hero.current==='Walk'),speed:moveSpeed,turn:turnStep?.sign??pace.yawRate,slope,offAxis:Math.atan2(Math.sin(course-hero.root.rotation.y),Math.cos(course-hero.root.rotation.y))});
   changeMotionLayer(mira.mocap,dt,{active,battle:mode==='battle',talk:dialogue,pivot:!!miraStep,reduced,lockPose:!!miraStep,turn:miraStep?.sign??0});
+  changeMotionLayer(guard.mocap,dt,{active:active&&!mode&&guard.current==='Idle',reduced});
  }
  turnBody(hero,turnStep);turnBody(mira,miraStep);
  applyHeadStability(hero.headStability,dt,{locomotion:turnStep||hero.current==='Walk'?1:hero.current==='Idle'?.84:0,intentionalGaze:dialogue||mode==='battle'});
@@ -225,14 +228,19 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  const lr=l&&r?l.getWorldPosition(new T.Vector3()).sub(r.getWorldPosition(new T.Vector3())):null;
  const facing=lr?Math.atan2(-lr.z,lr.x):null;
  window.__veyrGait={facing,course,position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,paintDpr:quality.dpr,sceneryPhysics:physics.ready,faceOptics:[hero.face,mira.face].map(f=>f&&({yaw:f.yaw,pitch:f.pitch,mouth:f.mouth.slice()})),fingerTips:[hero.finger?.segmentCounts,mira.finger?.segmentCounts],fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),guardMocap:motionSnapshot(guard.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,paintDpr:quality.dpr,sceneryPhysics:physics.ready,faceOptics:[hero.face,mira.face].map(f=>f&&({yaw:f.yaw,pitch:f.pitch,mouth:f.mouth.slice()})),fingerTips:[hero.finger?.segmentCounts,mira.finger?.segmentCounts],fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
  physics.update(dt,stage.barrel);
  stage.setContacts?.(contacts);
  stage.update(tick,dt,{...state,flooded:state.route==='vana',sky:state.epilogue?'clear':'rain',reducedMotion:reduced});
  const fov=lensFor(camera.aspect);
  if(Math.abs(fov-camera.fov)>.01){camera.fov+=(fov-camera.fov)*(1-Math.exp(-elapsed*9));camera.updateProjectionMatrix();}
  if(!active){aim.set(1.5,.45,2.9);desired.set(15.5+Math.sin(tick*.15)*1.2,7.9,18.4+Math.cos(tick*.13)*1.15);}
- else if(mode==='battle'){aim.set((hp.x+guard.root.position.x)/2,.6,hp.z);desired.set(aim.x+4,6,aim.z+7);}
+ else if(mode==='battle'){
+  // View the lock from the plaza side. The seaward angle pointed straight
+  // through the lintel and wheel, hiding both people during the actual choice.
+  aim.set((hp.x+guard.root.position.x)*.5,.78,(hp.z+guard.root.position.z)*.5);
+  desired.set(aim.x+3.9,6,aim.z-7.1);
+ }
  else{
   // Scale the existing hero-centred camera offset, not its angle, lens or wheel zoom.
   const distance=exploreDistance(innerWidth,innerHeight,touch,dialogue||mode==='set');
@@ -241,6 +249,23 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  }
  desired.lerp(camera.position,reduced?0:Math.exp(-elapsed*6.2));
  camera.position.copy(desired);look.lerp(aim,reduced?1:1-Math.exp(-elapsed*7.4));camera.lookAt(look);
+ const off=dialogueProjection(innerWidth,innerHeight,active&&mode&&!cabin?.active?dialogueBox:null);
+ projectionX=approachProjection(projectionX,off.x,elapsed,reduced);
+ projectionY=approachProjection(projectionY,off.y,elapsed,reduced);
+ const ox=Math.abs(projectionX)<.5?0:Math.round(projectionX),oy=Math.abs(projectionY)<.5?0:Math.round(projectionY);
+ if(ox||oy){
+  if(!camera.view?.enabled||camera.view.offsetX!==ox||camera.view.offsetY!==oy||camera.view.fullWidth!==innerWidth||camera.view.fullHeight!==innerHeight)
+   camera.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
+ }else if(camera.view?.enabled)camera.clearViewOffset();
+ if(gaitProbe){
+  camera.updateMatrixWorld();
+  const screen=actor=>{
+   const head=actor.root.getObjectByName('Head');
+   const point=(head??actor.root).getWorldPosition(new T.Vector3()).project(camera);
+   return [(point.x+1)*innerWidth*.5,(1-point.y)*innerHeight*.5];
+  };
+  window.__veyrLedger={off:[ox,oy],scout:screen(hero),mira:screen(mira),guard:screen(guard)};
+ }
  const nextDpr=advanceFrameQuality(quality,elapsed,active);if(nextDpr!=null)renderer.setPixelRatio(nextDpr);
  renderer.render(scene,camera);
  // The first submitted 3D frame never waits for optional scenery physics.
@@ -252,6 +277,7 @@ async function boot(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();say('Grafik bağlamı kapandı. Kayıt duruyor, sayfayı yenile.');});
  camera=new T.PerspectiveCamera(42,1,.08,130);camera.position.set(17,10,19);
  stage=createWorld(T,scene);resize();
+ if(typeof ResizeObserver==='function'){const panel=$('panel');new ResizeObserver(()=>{dialogueBox=panel.hidden?null:panel.getBoundingClientRect();}).observe(panel);}
  portraitLight=new T.PointLight(0xffcda8,0,5,2);faceFill=new T.PointLight(0x8ac9d7,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
  const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-veyrliman.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-form.glb',import.meta.url).href),stage.ready??Promise.resolve()]);
@@ -261,6 +287,8 @@ async function boot(){
  if(walkData)miraFeet=playerFeet(mira.root,(x,z)=>stage.groundY(x,z),null,{human:true});
  if(walkData)void createMotionBank(new URL('/prova/mocap-rig/data/',location.href)).then(bank=>{
   hero.mocap=attachMotionLayer(hero.root,'izci',bank);mira.mocap=attachMotionLayer(mira.root,'mira',bank);
+  guard.mocap=attachMotionLayer(guard.root,'izci',bank);
+  if(guard.mocap){guard.mocap.list=guard.mocap.list.filter(j=>j.bone.name!=='Hips');guard.mocap.count.idle=2;}
   $('load').textContent=bank.count+' insan kaydı · yön ve zemin eşleşmesi açık';
  }).catch(()=>{});
  feet=playerFeet(hero.root,(x,z)=>stage.groundY(x,z),(x,z,i)=>sound.step(z>=2.85,i===0?-.10:.10),{human:!!walkData});

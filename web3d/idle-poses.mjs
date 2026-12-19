@@ -70,13 +70,22 @@ export function makeRestClips(root,{staticBreath=false}={}){
    // their own small wrist flex rather than identical rigid wrists.
    rotate('HandL',V(1,0,0),.055+el*.145);rotate('HandR',V(1,0,0),.055+er*.145);
    rotate('HandL',V(0,0,1),-.035-l*.18);rotate('HandR',V(0,0,1),.035+r*.18);
-   const base=bones.map(b=>b.quaternion.clone());
-   if(!staticBreath)rotate('Chest',V(1,0,0),-.016);
-   const middle=bones.map(b=>b.quaternion.clone());
-   const period=3.65+clips.length%4*.36;
-   clips.push(new AnimationClip('Rest/'+id,period,bones.map((b,i)=>new QuaternionKeyframeTrack(
-    b.name+'.quaternion',[0,period/2,period],[...base[i].toArray(),...middle[i].toArray(),...base[i].toArray()]
-   ))));
+   const base=bones.map(b=>b.quaternion.clone()),period=3.65+clips.length%4*.36,shots=[base];
+   for(let k=1;k<=3;k++){
+    for(let i=0;i<bones.length;i++)bones[i].quaternion.copy(base[i]);
+    root.updateWorldMatrix(true,true);
+    if(!staticBreath){
+     const wave=k===1?1:k===2?.28:-.67,lead=clips.length%2===0?1:-1,left=lead===1?1:.36,right=lead===-1?1:.36;
+     rotate('Spine',V(0,0,1),lead*wave*.045);rotate('Chest',V(1,0,0),-.044*wave);
+     rotate('CollarL',V(0,0,1),wave*left*.034);rotate('CollarR',V(0,0,1),-wave*right*.034);
+     rotate('UpperArmL',V(1,0,0),wave*left*.092);rotate('UpperArmR',V(1,0,0),wave*right*.092);
+     rotate('ForearmL',V(1,0,0),wave*left*.14);rotate('ForearmR',V(1,0,0),wave*right*.14);
+     rotate('HandL',V(0,1,0),wave*left*.085);rotate('HandR',V(0,1,0),-wave*right*.085);
+    }
+    shots.push(bones.map(b=>b.quaternion.clone()));
+   }
+   shots.push(base);
+   clips.push(new AnimationClip('Rest/'+id,period,bones.map((b,i)=>new QuaternionKeyframeTrack(b.name+'.quaternion',[0,period*.24,period*.51,period*.76,period],shots.flatMap(q=>q[i].toArray())))));
   }
  }finally{
   for(let i=0;i<bones.length;i++)bones[i].quaternion.copy(save[i]);

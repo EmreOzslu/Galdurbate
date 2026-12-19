@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AnimationMixer,Vector3} from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {AnimationMixer,Quaternion,Vector3} from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {NPC_REST,makeRestClips,newRestSchedule,advanceRest,restSnapshot} from '../web3d/idle-poses.mjs';
 test('every NPC visits all 15 poses; interruption and reduced motion preserve scheduling',()=>{
  for(const role of ['mira','guard']){
@@ -17,7 +17,7 @@ test('15 distinct relaxation silhouettes lower both upper arms and retain left/r
  const S=globalThis.self,I=globalThis.createImageBitmap;
  globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1});
  try{
-  for(const model of ['izci-human','mira-atlas']){
+  for(const model of ['izci-form','mira-veyrliman']){
    const b=readFileSync(new URL('../web3d/assets/'+model+'.glb',import.meta.url));
    const {scene:root}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
    const names=['Spine','Chest','UpperArmL','UpperArmR','ForearmL','ForearmR','HandL','HandR'];
@@ -37,6 +37,12 @@ test('15 distinct relaxation silhouettes lower both upper arms and retain left/r
     const [l,r]=[pos('HandL'),pos('HandR')];
     assert(l.x>.08&&r.x<-.08, 'crossed or buried wrists: '+model+' '+c.name);
     byWrist.add([...l.toArray(),...r.toArray()].map(n=>n.toFixed(2)).join(','));
+    const baseQ=new Quaternion(), q=new Quaternion(), leftHand=c.tracks.find(t=>t.name==='HandL.quaternion');
+    baseQ.fromArray(leftHand.values);q.fromArray(leftHand.values,4);
+    assert(baseQ.angleTo(q)>Math.PI/180,'a rest has continuous wrist articulation: '+model+' '+c.name);
+    const boot=pos('FootL');m.setTime(c.duration*.72);
+    assert(boot.distanceTo(pos('FootL'))<1e-6,'planted boot does not follow upper-body articulation');
+    assert(restSnapshot({root,action:x}).down.every(y=>y>.88));
    }
    assert.equal(byWrist.size,15);
   }
