@@ -27,7 +27,7 @@ export function compileDialogue(text){
    for(const c of word){
     if(vowels[c]){
      const width=rate*.46;
-     syllables.push({at:now+rate*.50,width,open:vowels[c]});
+     syllables.push({at:now+rate*.50,width,open:vowels[c],vowel:c});
      now+=rate;
     }else now+=rate*(/[!?.,;:]/.test(c)?.84:.43);
    }
@@ -43,13 +43,18 @@ const sampleMax=(values,fn)=>values.reduce((n,x)=>Math.max(n,fn(x)),0);
 export function dialogueBeat(t,play,reduced=false,cues=null){
  t=Math.max(0,t||0);
  const speaking=play==='Talk'&&!reduced;
- const jaw=cues&&speaking?sampleMax(cues.syllables,x=>Math.abs(t-x.at)<x.width*2.7?x.open*swell(t,x.at,x.width):0):0;
+ let jaw=0,vowel='';
+ if(cues&&speaking)for(const x of cues.syllables){
+  if(Math.abs(t-x.at)>=x.width*2.7)continue;
+  const amplitude=x.open*swell(t,x.at,x.width);
+  if(amplitude>jaw){jaw=amplitude;vowel=x.vowel;}
+ }
  const stress=cues?sampleMax(cues.emphases,x=>swell(t,x,.36)):0;
  const concern=cues&&play==='Concern'?ease((t-18.25)/.65)*ease((23.5-t)/.9):0;
  const nod=cues&&!reduced?sampleMax(cues.reactions,x=>swell(t,x,.25)):0;
  const blink=(n,offset,period)=>swell((n+offset)%period,period*.68,.044);
  return {
-  speaker:{jaw:speaking?jaw:0,pitch:reduced?0:.013*Math.sin(t*1.97)+stress*.014,blink:blink(t,1.01,5.73),brow:reduced?0:stress*.0023-concern*.0013},
+  speaker:{jaw:speaking?jaw:0,vowel,pitch:reduced?0:.013*Math.sin(t*1.97)+stress*.014,blink:blink(t,1.01,5.73),brow:reduced?0:stress*.0023-concern*.0013},
   listen:{jaw:0,pitch:nod*.071,blink:blink(t,.27,6.83),brow:reduced?0:nod*.0012}
  };
 }

@@ -1,11 +1,11 @@
 import {Bone,Matrix4,Quaternion,Vector3} from 'three';
 const order=['Thumb','Index','Middle','Ring','Little'];
 const rigCache=new WeakMap();
-const v=new Vector3(),inv=new Matrix4(),q=new Quaternion();
+const v=new Vector3(),mInv=new Matrix4(),inv=new Matrix4(),q=new Quaternion();
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 
-// The original glove may share a mitten-like outer surface; these chains deform it,
-// but do not create topology or pretend that separate fingers exist in the source.
+// Refits the authored overlapping leather finger shells and preserves their UVs.
+// Runtime-only, reversible: original GLBs and animation clips are unchanged.
 export function prepareFingerRig(root){
  if(rigCache.has(root))return rigCache.get(root);
  const hands=['L','R'].map(s=>root.getObjectByName('Hand'+s));
@@ -14,12 +14,12 @@ export function prepareFingerRig(root){
  const descriptors=hands.map((h,j)=>{
   const center=h.getWorldPosition(new Vector3()).applyMatrix4(inv),sign=j===0?1:-1;
   const ds=order.map((d,i)=>{
-   const z=(i===0?.014:.010);
-   const x=[-.027,-.015,-.004,.008,.019][i]*sign;
-   const y=[-.043,-.061,-.070,-.068,-.062][i];
+   const z=(i===0?.005:.004);
+   const x=[-.026,-.016,-.006,.004,.014][i]*sign;
+   const y=[-.026,-.047,-.049,-.048,-.043][i];
    const joints=[];let parent=h;
    // Half-palm knuckles are set in character rest space; shifts narrow toward tips.
-   const first=i===0?.021:.023,second=i===0?0:.017;
+   const first=i===0?.014:.016,second=i===0?0:.015;
    for(const [k,length] of (i===0?[0,first]:[0,first,first+second]).entries()){
     const bone=new Bone();bone.name='Veyr_'+d+(j?'R':'L')+(k===0?'':k===1?'_02':'_03');
     v.copy(center).add(new Vector3(x+(i===0?-.38:0)*sign*length,y-length,z+length*.15)).applyMatrix4(root.matrixWorld);
@@ -46,6 +46,45 @@ export function prepareFingerRig(root){
    const p=m.geometry.getAttribute('position'),ids=m.geometry.getAttribute('skinIndex'),weights=m.geometry.getAttribute('skinWeight');
    if(!p||!ids||!weights)continue;
    const edits=[];
+   const geometryEdits=new Map();
+   // The production hands consist of a palm, a thumb and four disconnected,
+   // overlapping 61-vertex finger shells. Identify shells by topology + dimensions,
+   // never by an asset filename, and leave all other meshes alone.
+   for(const side of [0,1]){
+    const d=descriptors[side],points=new Map(),parents=new Map(),keys=new Map();
+    const find=i=>parents.get(i)===i?i:(parents.set(i,find(parents.get(i))),parents.get(i));
+    const join=(a,b)=>{a=find(a);b=find(b);if(a!==b)parents.set(a,b);};
+    for(let i=0;i<p.count;i++){
+     let hand=false; for(let j=0;j<4;j++)if(ids.getComponent(i,j)===hi[side]&&weights.getComponent(i,j)>.76)hand=true;
+     if(!hand)continue;
+     const point=new Vector3().fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).sub(d.center);
+     points.set(i,point);parents.set(i,i);
+     const key=point.toArray().map(x=>Math.round(x*1e5)).join(',');
+     if(keys.has(key))join(i,keys.get(key));else keys.set(key,i);
+    }
+    const ix=m.geometry.index,at=i=>ix?ix.getX(i):i;
+    for(let i=0;i<(ix?.count??p.count);i+=3){
+     const tri=[at(i),at(i+1),at(i+2)].filter(x=>points.has(x));
+     if(tri.length>1)for(const j of tri.slice(1))join(tri[0],j);
+    }
+    const parts=new Map();
+    for(const j of points.keys()){const k=find(j),list=parts.get(k)||[];list.push(j);parts.set(k,list);}
+    const shells=[];
+    for(const list of parts.values()){
+     const ps=list.map(j=>points.get(j));
+     const x=ps.map(p=>p.x*d.sign),y=ps.map(p=>-p.y);
+     const xmin=Math.min(...x),xmax=Math.max(...x),lo=Math.min(...y),hiDepth=Math.max(...y);
+     if(list.length===61&&xmax-xmin>=.012&&xmax-xmin<=.016&&lo>=.026&&hiDepth>=.077&&hiDepth<=.11){shells.push({list,x:(xmin+xmax)/2,lo,hiDepth});}
+    }
+    if(shells.length!==4)continue;
+    shells.sort((a,b)=>a.x-b.x);
+    for(const [digit,sh] of shells.entries())for(const j of sh.list){
+     const p=points.get(j),u=smooth((-p.y-sh.lo)/(sh.hiDepth-sh.lo));
+     const nx=sh.x+(p.x*d.sign-sh.x)*(1-.14*u)+(digit-1.5)*.0040*u;
+     p.set(nx*d.sign,p.y-u*[.010,.013,.011,.007][digit],p.z+u*(.001+digit*.0012));
+     geometryEdits.set(j,{p,side,digit:digit+1});
+    }
+   }
    for(let i=0;i<p.count;i++){
     let side=-1,handSlot=-1,freeSlots=[],hw=0;
     for(let j=0;j<4;j++){
@@ -58,12 +97,13 @@ export function prepareFingerRig(root){
     v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).sub(d.center);
     const dx=v.x*d.sign,depth=-v.y;
     if(Math.abs(dx)>.049||depth<.040||depth>.136||Math.abs(v.z)>.075)continue;
-    const digit=(dx<-.020&&depth<.073)?0:dx<-.010?1:dx<.002?2:dx<.014?3:4;
-    const mix=smooth((depth-(digit===0?.040:.052))/.045)*.82;
+    const newPoint=geometryEdits.get(i); if(newPoint)v.copy(newPoint.p);
+    const digit=newPoint?.digit??((dx<-.020&&depth<.073)?0:dx<-.010?1:dx<.002?2:dx<.014?3:4);
+    const mix=smooth((-v.y-(digit===0?.023:.043))/.032)*.93;
     if(mix<.019)continue;
     const chain=d.ds[digit];
     // Close to a hinge, blend the adjacent joints only if the accessor has room.
-    const t=depth-chain.hingeDepth;
+    const t=-v.y-chain.hingeDepth;
     const p1=smooth((t-chain.first+.013)/.023);
     const p2=chain.second?smooth((t-chain.first-chain.second+.011)/.020):0;
     const shares=[1-p1,p1*(1-p2),p1*p2];
@@ -74,6 +114,12 @@ export function prepareFingerRig(root){
    }
    if(!edits.length)continue;
    m.geometry=m.geometry.clone();
+   if(geometryEdits.size){
+    mInv.copy(m.matrixWorld).invert();
+    const pos=m.geometry.getAttribute("position");
+    for(const [i,e] of geometryEdits){v.copy(e.p).add(descriptors[e.side].center).applyMatrix4(root.matrixWorld).applyMatrix4(mInv);pos.setXYZ(i,v.x,v.y,v.z);}
+    pos.needsUpdate=true; m.geometry.computeBoundingSphere();
+   }
    const dest=m.geometry.getAttribute('skinIndex'),w=m.geometry.getAttribute('skinWeight');
    for(const e of edits){
     const sum=e.keep.reduce((s,x)=>s+x.share,0);

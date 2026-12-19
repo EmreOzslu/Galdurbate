@@ -2,6 +2,7 @@ import {
   MeshPhysicalMaterial, MeshStandardMaterial, MeshDepthMaterial, RGBADepthPacking,
   Vector3, Matrix4, Float32BufferAttribute,
 } from 'three';
+import {prepareStrapContinuity} from './garment-layer.mjs';
 
 const V=()=>new Vector3();
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -114,6 +115,7 @@ export function prepareClothRig(root){
   const hips=get('Hips'),thighs=['ThighL','ThighR'].map(get),knees=['ShinL','ShinR'].map(get);
   const arms=['UpperArmL','ForearmL','UpperArmR','ForearmR'].map(get),wrists=['HandL','HandR'].map(get);
   if(!hips||[...thighs,...knees,...arms,...wrists].some(b=>!b))return null;
+  prepareStrapContinuity(root);
   const parts=[];
   root.traverse(m=>{
     const orig=m.material;

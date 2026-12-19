@@ -13,6 +13,7 @@ import {newPivot,updatePivot,pivotPose} from './pivot-turn.mjs';
 import {createMotionBank,attachMotionLayer,restoreMotionLayer,changeMotionLayer,motionSnapshot} from './mocap-acting.mjs';
 import {prepareClothRig,updateClothRig} from './cloth-contact.mjs';
 import {prepareFingerRig,articulateFingers} from './finger-rig.mjs';
+import {prepareFacialSurface,updateFacialSurface} from './facial-surface.mjs';
 import {preparePortrait,compileDialogue,dialogueBeat,applyPortrait,restorePortrait} from './portrait-acting.mjs';
 import {capturedWalk} from './walk-capture.mjs';
 import {prepareHeadStability,restoreHeadStability,applyHeadStability,measureHeadStability} from './head-stability.mjs';
@@ -31,6 +32,7 @@ try{const raw=localStorage.getItem(key);if(raw){state=restore(JSON.parse(raw));h
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({...state,battle:null,route:state.route==='çatışma'&&!state.outcome?null:state.route}));}catch{}refresh();};
 let active=false, scene,renderer,camera,stage,hero,mira,guard,mode=null,target=null,remaining=[],hover=null,angle=.70,zoom=1, engine, barrel, last=performance.now(),tick=0,accum=0, silent=false,msgTimer,strideDistance=0,strideWeight=0,moveSpeed=0,course=0,feet,miraFeet,walkData,dialogStart=0,dialogueScore=null,portraitLight,faceFill,groundNormal=0,comparison,atlas,contacts,cabin;
 try{silent=localStorage.getItem('veyr-silent')==='1';}catch{}
+const faceTowardMira=new T.Vector3(),faceTowardScout=new T.Vector3();
 const look=new T.Vector3(), desired=new T.Vector3(), aim=new T.Vector3(), ray=new T.Raycaster(), floor=new T.Plane(new T.Vector3(0,1,0),0), hit=new T.Vector3(), pointer=new T.Vector2();
 const sound=makeSound(silent);
 function tone(hz,vol=.1,decay=.26){const audio=sound.context;if(!audio||silent)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*.54,t+decay);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+decay);o.connect(g).connect(audio.destination);o.start();o.stop(t+decay+.02);}catch{}}
@@ -177,6 +179,10 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  applyHeadStability(guard.headStability,dt,{locomotion:guard.current==='Idle'?.84:0,intentionalGaze:mode==='battle'});
  const beat=dialogue?dialogueBeat(tick-dialogStart,actingCue?.play,reduced,dialogueScore):null;
  applyPortrait(mira.portrait,beat?.speaker);applyPortrait(hero.portrait,beat?.listen);
+ const targetMira=dialogue&&mira.portrait.head?mira.portrait.head.b.getWorldPosition(faceTowardMira):null;
+ const targetScout=dialogue&&hero.portrait.head?hero.portrait.head.b.getWorldPosition(faceTowardScout):null;
+ updateFacialSurface(hero.face,dt,{target:targetMira,reduced});
+ updateFacialSurface(mira.face,dt,{target:targetScout,jaw:beat?.speaker.jaw,vowel:beat?.speaker.vowel,reduced});
  if(miraStep)miraFeet?.pivot(miraStep);else if(dialogue)miraFeet?.settle(dt,mira.root.rotation.y,{reduced});else miraFeet?.reset();
 
  const strideTarget=active&&!mode&&target?smooth(moveSpeed/.68):0;
@@ -198,7 +204,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,Math.m
  const lr=l&&r?l.getWorldPosition(new T.Vector3()).sub(r.getWorldPosition(new T.Vector3())):null;
  const facing=lr?Math.atan2(-lr.z,lr.x):null;
  window.__veyrGait={facing,course,position:hero.root.position.toArray(),heading:hero.root.rotation.y,weight:strideWeight,distance:strideDistance,speed:moveSpeed,footPhase,
-  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
+  target:target&&{...target},feet:footPhase!=='none'?feet?.sample():null,mode,pivot:turnStep&&{id:turnStep.id,swing:turnStep.swing,u:turnStep.u,source:turnStep.source,angle:turnStep.angle},miraPivot:miraStep&&{id:miraStep.id,swing:miraStep.swing,u:miraStep.u},miraFeet:miraStep?miraFeet?.sample():null,mocap:motionSnapshot(hero.mocap),miraMocap:motionSnapshot(mira.mocap),clip:hero.clips.Walk?.getClip().name,source:walkData?.id??null,head:measureHeadStability(hero.headStability),acting:beat,faceOptics:[hero.face,mira.face].map(f=>f&&({yaw:f.yaw,pitch:f.pitch,mouth:f.mouth.slice()})),fingerTips:[hero.finger?.segmentCounts,mira.finger?.segmentCounts],fingers:[hero.finger?.counts,mira.finger?.counts],cloth:[hero.cloth?.parts.length,mira.cloth?.parts.length],rest:{hero:restSnapshot(hero),mira:restSnapshot(mira),guard:restSnapshot(guard),catalog:NPC_REST.length}};}
  accum+=dt;let steps=0;while(accum>=1/60&&steps++<4){engine.step();accum-=1/60;}
  if(barrel&&stage.barrel){const p=barrel.translation(),q=barrel.rotation();barrel.resetForces(false);if(p.z>2.85&&p.y<.18){const v=barrel.linvel();barrel.addForce({x:-v.x*3,y:Math.max(0,2.1+(0.02-p.y)*28-v.y*6),z:-v.z*3},true);}stage.barrel.position.set(p.x,p.y,p.z);stage.barrel.quaternion.set(q.x,q.y,q.z,q.w);}
  stage.setContacts?.(contacts);
@@ -226,7 +232,7 @@ async function boot(){
  portraitLight=new T.PointLight(0xffcda8,0,5,2);faceFill=new T.PointLight(0x8ac9d7,0,4,2);scene.add(portraitLight,faceFill);
  const oak=new T.MeshStandardMaterial({color:0x72533a,roughness:.72}),rim=new T.MeshStandardMaterial({color:0x2c3739,metalness:.6,roughness:.44});const keg=new T.Group();const hull=new T.Mesh(new T.CylinderGeometry(.24,.25,.66,13),oak);keg.add(hull);for(const y of [-.22,.22]){const band=new T.Mesh(new T.CylinderGeometry(.253,.255,.045,13),rim);band.position.y=y;keg.add(band);}keg.position.set(10.3,.37,2.48);keg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(keg);stage.barrel=keg;addEventListener('resize',resize);
  const gltf=new GLTFLoader(),[model,player]=await Promise.all([gltf.loadAsync(new URL('./assets/mira-veyrliman.glb',import.meta.url).href),gltf.loadAsync(new URL('./assets/izci-form.glb',import.meta.url).href),Rapier.init(),stage.ready??Promise.resolve()]);
- hero=character(player,null,'scout');mira=character(model,null,'mira');guard=character(player,'#392423','guard');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;contacts=[hero.root.position,mira.root.position,guard.root.position];
+ hero=character(player,null,'scout');mira=character(model,null,'mira');guard=character(player,'#392423','guard');hero.face=prepareFacialSurface(hero.root,'scout');mira.face=prepareFacialSurface(mira.root,'mira');hero.root.position.set(...actors.hero);mira.root.position.set(...actors.mira);guard.root.position.set(...actors.guard);if(state.outcome)mira.root.position.set(-2,0,-8);mira.root.rotation.y=.05;guard.root.rotation.y=-.6;contacts=[hero.root.position,mira.root.position,guard.root.position];
  walkData=(new URLSearchParams(location.search).get('yuruyus')!=='eski')?capturedWalk(hero.root):null;
  if(walkData)hero.clips.Walk=hero.mixer.clipAction(walkData.clip);
  if(walkData)miraFeet=playerFeet(mira.root,(x,z)=>stage.groundY(x,z),null,{human:true});

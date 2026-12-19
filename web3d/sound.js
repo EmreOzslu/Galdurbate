@@ -1,6 +1,6 @@
 // Original synthesized, spatial game ambience. This module contains no dialogue or external samples.
 export function makeSound(initiallySilent=false){
- let ctx,bus,rain,sea,near,noise,music,silent=initiallySilent;
+ let ctx,bus,rain,sea,near,wind,noise,music,silent=initiallySilent;
  let noteAt=-1,phrase=0;
  const modes=[[146.83,220,261.63],[130.81,196,246.94],[116.54,174.61,220],[130.81,196,293.66],[146.83,220,293.66],[174.61,220,261.63],[130.81,196,246.94],[116.54,174.61,220]],pulse=[1.5,1.5,2.4];
  function pluck(t,hz,amp,pan){
@@ -19,21 +19,36 @@ export function makeSound(initiallySilent=false){
    noteAt+=pulse[i];
   }
  }
- function wake(){if(ctx&&!silent&&ctx.state!=='closed')ctx.resume().catch(()=>{});}
- function source(buffer,type,freq,volume,loop=true){
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),a=ctx.createGain();s.buffer=buffer;s.loop=loop;f.type=type;f.frequency.value=freq;a.gain.value=volume;s.connect(f).connect(a).connect(bus);s.start();return {src:s,filter:f,gain:a};
+ let hidden=typeof document!=='undefined'&&document.hidden,pageAway=false;
+ function audible(){return !silent&&!hidden&&!pageAway;}
+ function wake(){if(ctx&&audible()&&ctx.state!=='closed')ctx.resume().catch(()=>{});}
+ function syncPage(){if(!ctx||ctx.state==='closed')return;if(audible())wake();else ctx.suspend().catch(()=>{});}
+ if(typeof document!=='undefined'){
+  document.addEventListener('visibilitychange',()=>{hidden=document.hidden;syncPage();});
+  window.addEventListener?.('pagehide',()=>{pageAway=true;syncPage();});
+  window.addEventListener?.('pageshow',()=>{pageAway=false;hidden=document.hidden;syncPage();});
+ }
+ function source(buffer,type,freq,volume,offset=0,pan=0){
+  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),a=ctx.createGain();s.buffer=buffer;s.loop=true;f.type=type;f.frequency.value=freq;a.gain.value=volume;s.connect(f).connect(a);
+  const p=ctx.createStereoPanner?.();if(p){p.pan.value=pan;a.connect(p).connect(bus);}else a.connect(bus);
+  s.start(0,offset);return {src:s,filter:f,gain:a,pan:p};
  }
  function begin(){
-  if(silent)return;if(ctx){wake();return;}
+  if(!audible())return;if(ctx){wake();return;}
   try{ctx=new (window.AudioContext||window.webkitAudioContext)();bus=ctx.createGain();bus.gain.value=.81;bus.connect(ctx.destination);music=ctx.createGain();music.gain.value=.50;music.connect(bus);
   noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);const d=noise.getChannelData(0);
   let seed=74873,arg=0;for(let i=0;i<d.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;const v=seed/2147483648;arg=.93*arg+.07*v;d[i]=v*.41+arg*.57;}
-  rain=source(noise,'bandpass',3040,.055);sea=source(noise,'lowpass',192,.19);near=source(noise,'bandpass',1020,0);
+  // Taper into the first sample instead of clicking at a loop boundary.
+  const seam=Math.min(240,d.length-1);for(let j=0;j<seam;j++){const a=(j+1)/seam,k=d.length-seam+j;d[k]=d[k]*(1-a)+d[0]*a;}
+  rain=source(noise,'bandpass',3040,.055,.17,-.18);
+  sea=source(noise,'lowpass',192,.19,1.83);
+  near=source(noise,'bandpass',1020,0,3.24,.24);
+  wind=source(noise,'bandpass',480,.028,2.67,-.22);wind.filter.Q.value=.57;
   wake();
   }catch{}
  }
  function step(wood,pan){
-  if(!ctx||silent||ctx.state!=='running'||!noise)return;const now=ctx.currentTime;
+  if(!ctx||!audible()||ctx.state!=='running'||!noise)return;const now=ctx.currentTime;
   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner?.();n.buffer=noise;n.playbackRate.value=.83+Math.random()*.34;n.connect(f).connect(g);
   if(p){p.pan.value=pan;g.connect(p).connect(bus);}else g.connect(bus);
   f.type='bandpass';f.frequency.value=wood?340:1090;f.Q.value=wood?1.6:.72;
@@ -47,14 +62,20 @@ export function makeSound(initiallySilent=false){
  }
  let updateAt=0;
  function ambience(t,water,conversation,underAwning){
-  if(!ctx||silent||ctx.state!=='running'||t-updateAt<.09||!near)return;updateAt=t;const now=ctx.currentTime;
-  score(now);music.gain.setTargetAtTime(conversation?.20:.50,now,.45);
+  if(!ctx||!audible()||ctx.state!=='running'||(t>=updateAt&&t-updateAt<.09)||!near)return;updateAt=t;const now=ctx.currentTime;
+  water=Math.max(0,Math.min(1,Number.isFinite(water)?water:0));
+  const gust=.5+.28*Math.sin(t*.44)+.22*Math.sin(t*.97+.7);
+  wind.gain.gain.setTargetAtTime((underAwning?.005:.021+water*.021)*(conversation?.65:1)*(.55+.45*gust),now,.53);
+  wind.filter.frequency.setTargetAtTime(underAwning?260:390+gust*290,now,.54);
+  wind.pan?.pan.setTargetAtTime(-.18+Math.sin(t*.31)*.35,now,.85);
+  near.pan?.pan.setTargetAtTime(.20+Math.sin(t*.76)*.13,now,.47);
+  score(now);music.gain.setTargetAtTime(conversation?.17:.47,now,.45);
   rain.filter.frequency.setTargetAtTime(underAwning?1370:3040,now,.38);
   near.filter.frequency.setTargetAtTime(underAwning?615:810+water*380,now,.42);
   rain.gain.gain.setTargetAtTime((conversation?.043:.062)*(underAwning?.40:1),now,.2);
   sea.gain.gain.setTargetAtTime(.06+water*(.12+.034*Math.sin(t*.82)+.017*Math.sin(t*1.33)),now,.37);
   near.gain.gain.setTargetAtTime(water*(.022+.02*Math.sin(t*1.01+.2)),now,.3);
  }
- function set(flag){silent=flag;if(!silent)begin();else if(ctx)ctx.suspend().catch(()=>{});}
+ function set(flag){silent=flag;if(!ctx&&audible())begin();else syncPage();}
  return {begin,step,ambience,set,get context(){return ctx;}};
 }

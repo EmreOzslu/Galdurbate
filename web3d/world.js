@@ -58,7 +58,22 @@ export function createWorld(THREE, scene) {
       if(kind==='wood')n+=(Math.sin(x*.37+Math.sin(y*.075)*.65)+.5*Math.cos(x*.91+y*.011))*16;
       else n+=(Math.sin(x*.23+y*.17)*Math.sin(x*.32-y*.19)+Math.sin(x*.09-y*.18))*(kind==='plaster'?12:16);
       const i=(y*128+x)*4;
-      for(let j=0;j<3;j++)img.data[i+j]=rgb[j]+n;
+      if(kind==='slate'){
+        // Bake staggered slate courses into the existing 128² diffuse map.
+        // X climbs each pitch towards the ridge; Y runs along the gutter.
+        const pitch=Math.abs(x-63.5),row=Math.floor(pitch/9),along=y+(row%2)*10;
+        const col=Math.floor(along/20),yp=along%20,xp=pitch%9;
+        const tile=(Math.imul(row+11,374761393)^Math.imul(col+7,668265263))>>>0;
+        const variant=(tile%19)-9;
+        const cleft=2.5*Math.sin(y*.63+x*.25)+2*Math.cos(y*.21-x*.57);
+        const shadow=xp>7.6?-23:yp===0?-20:0, lip=xp<1.6?12:yp===1?6:0;
+        const damp=Math.max(0,Math.sin(y*.12+Math.sin(row*.31)*.84))*(pitch/64)*.62;
+        const hue=(tile%5)-2;
+        const v=variant+cleft+lip+shadow+(n*.15)-damp*19;
+        img.data[i]=rgb[0]+v+hue*1.6;
+        img.data[i+1]=rgb[1]+v+damp*2;
+        img.data[i+2]=rgb[2]+v-hue*1.2+damp*5;
+      }else for(let j=0;j<3;j++)img.data[i+j]=rgb[j]+n;
       img.data[i+3]=255;
     }
     ctx.putImageData(img,0,0);
@@ -107,6 +122,7 @@ export function createWorld(THREE, scene) {
   };
   quayMaterial.customProgramCacheKey=()=> 'veyr-quay-atlas-wetting-1';
   const slate=surface(0x4d5e63,'stone',.64);
+  const slateRoof=(()=>{const previous=seed;try{return surface(0x4d5e63,'slate',.64);}finally{seed=previous;}})();
   // Local rain sheen responds to an actual world-space wetness field, not duplicate UV noise.
   cobble.onBeforeCompile=shader=>{
     shader.uniforms.uRainWet=rainAmount;shader.uniforms.uRainTime=wx;
@@ -250,7 +266,7 @@ export function createWorld(THREE, scene) {
     geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,.5,0,1,1,1,.5,.5],2));
     geo.setIndex([0,5,2,0,3,5,2,4,1,2,5,4,0,2,1,3,4,5,0,4,3,0,1,4]);geo.computeVertexNormals();
-    mesh(geo,roofMat,x,y,z);
+    mesh(geo,roofMat===slate?slateRoof:roofMat,x,y,z);
     for(let j=0;j<8;j++) {
       const l=j/8, dx=w/2*(1-l), Y=y+h*l+.025;
       for(const side of [-1,1])b(roofMat,x+dx*side,Y,z,.08,.07,d+.09,0,0,side*.2,tint(.64,1.04));

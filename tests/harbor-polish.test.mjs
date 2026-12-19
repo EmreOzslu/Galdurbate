@@ -22,20 +22,24 @@ test('real Scout and Mira gloves get driven proximal and middle finger joints; o
   const hands=prepareFingerRig(r);
   assert.equal(hands.counts.flat().length,10);
   assert(hands.segmentCounts.flat().every(n=>n[0]>0&&n[1]>0));
-  assert(hands.segmentCounts.flat().every(n=>(n[2]||0)===0),'existing glove surfaces do not support proven distal deformation');assert(hands.counts.flat().every(n=>n>10),JSON.stringify(hands.counts));
-  let moved=0,sampled=0;const refs=[];
+  assert(hands.segmentCounts.flat().filter(n=>n.length===3).every(n=>n[2]>=29),'four fingertips per hand carry real skin weights');assert(hands.counts.flat().every(n=>n>10),JSON.stringify(hands.counts));
+  let moved=0,sampled=0,adjusted=0;const refs=[];
   for(let j=0;j<after.length;j++){
    const m=after[j],ids=m.geometry.attributes.skinIndex,w=m.geometry.attributes.skinWeight;
    for(let i=0;i<ids.count;i++){
+    const ev=new Vector3().fromBufferAttribute(m.geometry.attributes.position,i);
+    const bv=new Vector3().fromBufferAttribute(before[j].geometry.attributes.position,i);
+    const adjustment=ev.distanceTo(bv);
+    if(adjustment>.00001){adjusted++;assert(adjustment<.022);}
     if(![0,1,2,3].some(k=>ids.getComponent(i,k)>=before[j].skeleton.bones.length&&w.getComponent(i,k)>.04))continue;
     const old=skinned(before[j],i),neu=skinned(m,i);
-    assert(old.distanceTo(neu)<.0003, name+' preserved bind continuity');
+    assert(Math.abs(old.distanceTo(neu)-adjustment)<.0003, name+' preserved bind outside glove re-fit');
     refs.push([m,i,neu]);sampled++;
    }
   }
   articulateFingers(hands,1.4,{talk:true,npc:true});r.updateMatrixWorld(true);
   for(const [m,i,p] of refs)if(p.distanceTo(skinned(m,i))>.0008)moved++;
-  assert(sampled>250&&moved>100,JSON.stringify({name,sampled,moved}));
+  assert(sampled>250&&moved>100&&adjusted>360&&adjusted<=424,JSON.stringify({name,sampled,moved,adjusted}));
  }
 });
 test('coat contact projects sample points to its capsule boundary and shares the pass with the depth material',async()=>{
