@@ -42,3 +42,28 @@ test('Scout builds a supported first step, transfers once, then enters the regul
   assert.deepEqual(changing.slice(0,3),['1','0','01']);
  }
 });
+
+test('a short follow-up starts on the forward boot if the previous stop left the other far behind',async()=>{
+ const root=await scout(), feet=playerFeet(root,()=>0,null,{human:true});
+ root.updateMatrixWorld(true);feet.settle(1/60,0,{groundStart:true});
+ for(let i=1;i<=124;i++){
+  feet.restore();const distance=i*.02;root.position.z=distance;
+  feet.update(distance,Math.min(1,distance/.24),0,false,0);
+ }
+ for(let i=0;i<35;i++){
+  feet.restore();root.position.z=2.5;
+  feet.settle(1/60,0,{groundStart:true});
+ }
+ const [lead,trailing]=feet.sample();
+ assert(lead.stance&&trailing.stance);
+ assert(lead.planted[2]-2.5>.26&&trailing.planted[2]-2.5<-.22,
+        JSON.stringify([lead.planted,trailing.planted]));
+ for(let i=1;i<=20;i++){
+  feet.restore();const distance=i*.01;root.position.z=2.5+distance;
+  feet.update(distance,Math.min(.6,distance/.22),0,false,0);
+  const [left,right]=feet.sample();
+  assert(left.stance&&!right.stance);
+  assert(Math.abs(left.foot[1]-.104)<.004);
+  assert(Math.hypot(left.foot[0]-lead.foot[0],left.foot[2]-lead.foot[2])<.004);
+ }
+});

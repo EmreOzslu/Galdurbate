@@ -24,7 +24,7 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
  const pos=new T.Vector3(),hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),end=new T.Vector3(),
   axis=new T.Vector3(),bend=new T.Vector3(),dir=new T.Vector3(),forward=new T.Vector3(),directionA=new T.Vector3(),directionB=new T.Vector3();
  const parentQ=new T.Quaternion(),boneQ=new T.Quaternion(),deltaQ=new T.Quaternion(),rootWorld=new T.Quaternion(),pitchAxis=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),footWorld=new T.Quaternion();
- let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0,lastContactReserve=0,launch=false;
+ let initialized=false, applied=false, previousYaw=0, resting=null,pivoting=null,lastWalkWeight=0,lastHipDrop=0,lastContactReserve=0,launch=false,leadInPlace=false;
  function restore(){
   if(!applied)return;
   hips.position.copy(hipBase);for(const f of feet)[f.upper,f.lower,f.foot].forEach((b,i)=>b.quaternion.copy(f.base[i]));
@@ -51,7 +51,18 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
   b.quaternion.slerp(rot,weight);b.updateWorldMatrix(false,true);
  }
  function startLaunch(distance,yaw,measured){
-  launch=true;
+  launch=true;leadInPlace=false;
+  if(measured&&feet[0].stance){
+   const lead=feet[0].frameFoot, trail=feet[1].frameFoot;
+   const floor=groundY(lead.x,lead.z);
+   const front=(lead.x-pos.x)*forward.x+(lead.z-pos.z)*forward.z+distance;
+   const back=(trail.x-pos.x)*forward.x+(trail.z-pos.z)*forward.z+distance;
+   // A long preceding stride can leave the right boot far behind.
+   // If the left boot already has the forward contact we need, keep it
+   // carrying weight rather than lifting it just to move a centimetre.
+   leadInPlace=Number.isFinite(floor)&&Math.abs(lead.y-floor-ANKLE)<.015&&
+    front>=.26&&front<=.37&&back<=-.22;
+  }
   for(let i=0;i<feet.length;i++){
    const f=feet[i];
    if(measured)f.from.copy(f.frameFoot);
@@ -68,15 +79,15 @@ export function playerFeet(actor,groundY,onStep,{human=false}={}){
    const f=feet[i];
    // The following boot holds until the short leading boot has its own
    // fixed ground point. The following boot then uses the ordinary target.
-   const stance=i===0?distance>=FIRST_TOUCH:distance<FIRST_TOUCH;
-   const p=i===0?distance/FIRST_TOUCH:(distance-FIRST_TOUCH)/(STEP-FIRST_TOUCH);
+   const stance=leadInPlace?i===0:(i===0?distance>=FIRST_TOUCH:distance<FIRST_TOUCH);
+   const p=leadInPlace?distance/STEP:(i===0?distance/FIRST_TOUCH:(distance-FIRST_TOUCH)/(STEP-FIRST_TOUCH));
    const k=Math.max(0,Math.min(1,p)), t=stepAt(distance,i);
    if(stance){
     if(!f.stance){
      f.anchor.copy(f.destination);
      if(stepSound&&weight>.43)onStep?.(f.anchor.x,f.anchor.z,i);
     }
-    f.desired.copy(f.anchor);f.yaw=i===0?yaw:f.launchYaw;
+    f.desired.copy(f.anchor);f.yaw=i===0&&!leadInPlace?yaw:f.launchYaw;
    }else{
     // Retarget the airborne boot only. The horizontal contact of the
     // support boot remains world-fixed, including an uphill first step.
